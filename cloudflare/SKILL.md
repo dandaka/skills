@@ -45,9 +45,14 @@ Other zones: `GET /client/v4/zones?name=<domain>`.
 **House standard first:** sites follow `accuratencom/layout-harness`
 `defaults/deploy`: Workers Builds connected in the dashboard, and a push to
 `main` deploys. If the project's CLAUDE.md says Builds is connected, just
-push. Otherwise (not connected yet, or the dashboard isn't reachable) deploy
-directly with the account token. This worked for ac-web → v4.accuraten.com
-on 2026-11-18:
+push. Connecting is a dashboard step (Workers & Pages → `<worker>` →
+Settings → Builds → Connect); the account tokens can't do it through the API.
+The agent Chrome profiles (`real-browser` skill, ports 9223/9222) were not
+signed in to Cloudflare as of 2026-11-18, so ask the user to connect it or to
+sign in there first.
+
+Before Builds is connected, deploy directly with the account token. This
+created ac-web → v4.accuraten.com on 2026-11-18:
 
 ```bash
 pnpm build && infisical run --env=prod --path=/ --projectId=ac5aae48-72b2-485f-82fb-a3c56451b279 -- \
