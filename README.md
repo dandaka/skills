@@ -44,6 +44,7 @@ GDRIVE_BLOG_FOLDER_ID=...
 | `doc` | Create Google Docs / Sheets with gog to share with external parties | `gog` CLI |
 | `discord-post` | Generate Discord announcements | — |
 | `frontend-standards` | Evidence-based Figma↔browser frontend protocol: preflight, intent intake, measure→experiment→commit debugging, design vocabulary | `figma-use`, `agent-browser` (CDP) |
+| `gh-issues` | File and triage GitHub issues: epics, native sub-issues, blocked-by dependencies | `gh` |
 | `interview` | Structured interview for implementation plans | — |
 | `job-search` | Scrape PM jobs, deduplicate, post to Google Sheet | `bun`, `sheets-cli` |
 | `linear` | Manage Linear issues and projects | `bun` |
