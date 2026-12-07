@@ -18,6 +18,31 @@ All scripts live in this skill folder (`~/.claude/skills/sync-transcripts/`):
 - **voicememos.ts** — Voice Memos discovery (via the iCloud SQLite store) + staging + transcription + conversion
 - **convert.ts** — converts a session folder (with `_meta.json` + `transcript.json`) to markdown
 - **transcribe-deepgram.ts** — transcribes audio (mp3/m4a/wav/mp4) via Deepgram to `transcript.json`
+- **summarize.ts** — fills `<!-- TODO: Add summary -->`, participants and (for untitled OpenOats calls) the title via the Claude Agent SDK under the local Claude Code login; the model gets no tools and returns JSON, the script does the edits
+- **run-all.ts** — unattended pipeline: convert all four sources → summarize → `git commit -- log/calls` (the post-commit hook pushes) → macOS notification
+
+## Automatic mode (launchd)
+
+`~/Library/LaunchAgents/com.dandaka.sync-transcripts.plist` runs `run-all.ts` when the
+OpenOats `Meetings/` or `~/Documents/Zoom` folder changes, plus hourly (Voice Memos).
+`run-all.ts` waits until OpenOats has been quiet for 60s, holds a lock so runs never
+overlap, and commits only `log/calls/`. Log: `~/Library/Logs/sync-transcripts.log`.
+
+```bash
+launchctl kickstart gui/$(id -u)/com.dandaka.sync-transcripts
+```
+
+```bash
+tail -50 ~/Library/Logs/sync-transcripts.log
+```
+
+- `summarize.ts` only touches files dated within the last 14 days (`--days N`, `--all` for the old backlog, `--dry-run` to preview), so the ~68 old TODO files are left alone unless asked.
+- Auth: launchd needs `USER` set (it is, in the plist) for Claude Code to find its Keychain login. That interactive login expires within weeks; for durable unattended runs create a token with `claude setup-token` and store it in the Keychain as `sync-transcripts-claude-token` — `run-all.ts` passes it as `CLAUDE_CODE_OAUTH_TOKEN`. A failed summarize triggers a notification.
+- Voice Memos needs Full Disk Access for `/Users/dandaka/.bun/bin/bun` itself, since launchd does not inherit the terminal's grant.
+- Model defaults to `sonnet` (`SUMMARIZE_MODEL` env to change).
+
+When run manually as `/sync-transcripts`, you can simply run `bun ~/.claude/skills/sync-transcripts/run-all.ts`
+and then review the summaries it wrote; the manual steps below remain for finer control.
 
 Indexes: `log/calls/sessions-index.json` (Hyprnote), `log/calls/zoom-index.json` (Zoom), `log/calls/openoats-index.json` (OpenOats) and `log/calls/voicememos-index.json` (Voice Memos) map source recordings to call filenames and track sync status.
 
