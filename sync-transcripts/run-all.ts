@@ -6,6 +6,7 @@
  *
  *   bun run-all.ts               # full run
  *   bun run-all.ts --no-commit   # convert + summarize, leave changes uncommitted
+ *   bun run-all.ts --push-only   # just rebase onto origin and push stranded commits
  *
  * Steps never abort the run: a failing source is logged and the rest continue.
  * Only paths under log/calls/ are committed (`git commit -- log/calls`), so
@@ -78,6 +79,38 @@ function run(cmd: string[], label: string): { ok: boolean; out: string } {
   return { ok, out };
 }
 
+const git = (...a: string[]) => Bun.spawnSync(["git", ...a], { cwd: KB, stdout: "pipe", stderr: "pipe" });
+const aheadCount = () => Number(git("rev-list", "--count", "@{u}..HEAD").stdout.toString().trim() || "0");
+
+/**
+ * The post-commit hook pushes, but another machine (e.g. the Mac Mini) may have
+ * pushed first, leaving the commit stranded locally. If so: fetch, rebase onto
+ * the remote (autostash keeps any unrelated work in progress), push. A rebase
+ * conflict is aborted so the repo is never left mid-rebase.
+ */
+function ensurePushed(): boolean {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    git("fetch", "-q");
+    if (aheadCount() === 0) return true;
+    log(`local is ahead of origin (attempt ${attempt}), rebasing and pushing`);
+    const r = git("pull", "--rebase", "--autostash", "-q");
+    if (r.exitCode !== 0) {
+      console.error(r.stderr.toString().trimEnd());
+      git("rebase", "--abort");
+      log("✗ rebase failed and was aborted; leaving commits unpushed");
+      return false;
+    }
+    const p = git("push", "-q", "origin", "HEAD");
+    if (p.exitCode === 0 && aheadCount() === 0) {
+      log("pushed");
+      return true;
+    }
+    console.error(p.stderr.toString().trimEnd());
+  }
+  log("✗ push still failing after 3 attempts");
+  return false;
+}
+
 function notify(title: string, body: string) {
   const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   Bun.spawnSync(["osascript", "-e", `display notification "${esc(body)}" with title "${esc(title)}"`]);
@@ -97,6 +130,10 @@ function loadToken() {
 }
 
 async function main() {
+  if (process.argv.includes("--push-only")) {
+    process.exitCode = ensurePushed() ? 0 : 1;
+    return;
+  }
   loadToken();
   if (!acquireLock()) {
     log("another run is in progress, exiting");
@@ -138,8 +175,13 @@ async function main() {
       : "Calls: auto-sync transcripts";
     const body = titles.length ? "\n\n" + titles.map((t) => `- ${t}`).join("\n") : "";
     const c = run(["git", "commit", "-m", subject + body, "--", CALLS], "git commit (post-commit hook pushes)");
-    if (c.ok && titles.length) notify("Call transcripts synced", titles.join("\n"));
-    if (!c.ok) notify("Call transcript sync", "git commit failed — see ~/Library/Logs/sync-transcripts.log");
+    if (!c.ok) {
+      notify("Call transcript sync", "git commit failed — see ~/Library/Logs/sync-transcripts.log");
+      return;
+    }
+    const pushed = ensurePushed();
+    if (titles.length) notify("Call transcripts synced", titles.join("\n") + (pushed ? "" : "\n⚠ not pushed"));
+    else if (!pushed) notify("Call transcript sync", "Committed but not pushed — see ~/Library/Logs/sync-transcripts.log");
   } finally {
     releaseLock();
   }
