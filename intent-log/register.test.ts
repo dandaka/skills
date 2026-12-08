@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { addHook, defaultCommand, findIntentHook, register } from "./register.ts";
 
 const REG = join(import.meta.dir, "register.ts");
-const CMD = "bun /opt/skills/intent/hook.ts";
+const CMD = "bun /opt/skills/intent-log/hook.ts";
 
 const SAMPLE = {
   model: "opus",
@@ -51,8 +51,8 @@ describe("addHook (pure)", () => {
     expect(twice.settings).toEqual(once);
   });
   test("an intent hook at another path counts as registered", () => {
-    const once = addHook(structuredClone(SAMPLE), "bun /elsewhere/intent/hook.ts").settings;
-    expect(findIntentHook(once)).toBe("bun /elsewhere/intent/hook.ts");
+    const once = addHook(structuredClone(SAMPLE), "bun /elsewhere/intent-log/hook.ts").settings;
+    expect(findIntentHook(once)).toBe("bun /elsewhere/intent-log/hook.ts");
     expect(addHook(once, CMD).changed).toBe(false);
   });
   test("creates hooks / UserPromptSubmit when absent", () => {

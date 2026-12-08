@@ -1,5 +1,5 @@
 {
-  "name": "intent",
+  "name": "intent-log",
   "type": "module",
   "private": true,
   "scripts": {

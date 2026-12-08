@@ -5,7 +5,7 @@
  *   bun register.ts [--settings <path>] [--check]
  *
  * Default settings file: ~/.claude/settings.json. Idempotent: if any UserPromptSubmit hook
- * already runs `intent/hook.ts`, nothing changes. Otherwise a timestamped backup is written
+ * already runs `intent-log/hook.ts`, nothing changes. Otherwise a timestamped backup is written
  * next to the file, then one new group is appended after the existing ones. Other keys and
  * hooks are kept as they are (order included). `--check` only reports: exit 0 if registered,
  * 1 if not.
@@ -28,7 +28,7 @@ export function defaultCommand(): string {
   return `${shq(bun)} ${shq(HOOK_PATH)}`;
 }
 
-const INTENT_HOOK_RE = /(^|[\s"'/])intent\/hook\.ts(["'\s]|$)/;
+const INTENT_HOOK_RE = /(^|[\s"'/])intent-log\/hook\.ts(["'\s]|$)/;
 
 /** The command of an already-registered intent hook, or null. */
 export function findIntentHook(settings: Settings): string | null {

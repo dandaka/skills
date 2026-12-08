@@ -116,14 +116,23 @@ describe("append", () => {
     expect(e?.branch).toBe("feat");
   });
 
-  test("same prompt_id twice gives the same ID", () => {
+  test("same prompt_id and text twice is logged once", () => {
     const pid = "f0000000-0000-4000-8000-0000000000bb";
-    runHook(input({ prompt_id: pid, prompt: "dup a" }), { env: baseEnv(), now: NOW });
-    runHook(input({ prompt_id: pid, prompt: "dup a" }), { env: baseEnv(), now: NOW });
+    const a = runHook(input({ prompt_id: pid, prompt: "dup a" }), { env: baseEnv(), now: NOW });
+    const b = runHook(input({ prompt_id: pid, prompt: "dup a" }), { env: baseEnv(), now: NOW });
     const ids = entries(repo).filter((x) => x.text === "dup a").map((x) => x.id);
-    expect(ids).toHaveLength(2);
-    expect(ids[0]).toBe(ids[1]!);
-    expect(ids[0]).toBe(idFromPromptId(pid));
+    expect(ids).toEqual([idFromPromptId(pid)]);
+    expect(a.status).toBe("written");
+    expect(b.status).toBe("skip:duplicate");
+  });
+
+  test("a second message in the same turn (same prompt_id, new text) gets the next part ID", () => {
+    const pid = "f0000000-0000-4000-8000-0000000000cc";
+    runHook(input({ prompt_id: pid, prompt: "first ask" }), { env: baseEnv(), now: NOW });
+    runHook(input({ prompt_id: pid, prompt: "one more thing" }), { env: baseEnv(), now: NOW });
+    runHook(input({ prompt_id: pid, prompt: "and a third" }), { env: baseEnv(), now: NOW });
+    const got = entries(repo).filter((x) => ["first ask", "one more thing", "and a third"].includes(x.text));
+    expect(got.map((x) => x.id)).toEqual([idFromPromptId(pid), idFromPromptId(pid, 1), idFromPromptId(pid, 2)]);
   });
 
   test("missing prompt_id falls back to a content hash, distinct per occurrence", () => {
@@ -144,7 +153,7 @@ describe("append", () => {
 
 describe("hygiene", () => {
   test("injected and empty prompts are skipped", () => {
-    for (const prompt of ["", "   \n", "<task-notification>done</task-notification>", "<system-reminder>x</system-reminder>"]) {
+    for (const prompt of ["", "   \n", "<task-notification>done</task-notification>", "<system-reminder>x</system-reminder>", '<agent-message from="a1">\nreport\n</agent-message>']) {
       expect(runHook(input({ prompt }), { env: baseEnv(), now: NOW }).status).toBe("skip:injected");
     }
   });

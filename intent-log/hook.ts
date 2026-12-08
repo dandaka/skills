@@ -7,7 +7,7 @@
  * with one O_APPEND write. Never prints to stdout, never runs git, always exits 0.
  * Errors go to ~/Library/Logs/intent-hook.log (override: $INTENT_HOOK_LOG).
  */
-import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -18,8 +18,10 @@ import {
   dayFilePath,
   entryId,
   formatEntry,
+  idFromPromptId,
   isHumanTurnMeta,
   mapRepo,
+  parseEntries,
   readBranch,
   readConfig,
   readContextMeta,
@@ -34,7 +36,8 @@ export type HookStatus =
   | "skip:bad-input"
   | "skip:unmapped"
   | "skip:not-opted-in"
-  | "skip:injected";
+  | "skip:injected"
+  | "skip:duplicate";
 
 export interface HookResult {
   status: HookStatus;
@@ -126,7 +129,7 @@ export function runHook(input: unknown, opts: HookOpts = {}): HookResult {
   const text = cleanPrompt(raw);
   if (!text) return { status: "skip:injected" };
 
-  const id = entryId({
+  let id = entryId({
     promptId,
     sessionId,
     text: raw,
@@ -135,6 +138,18 @@ export function runHook(input: unknown, opts: HookOpts = {}): HookResult {
   const now = opts.now ?? new Date();
   const branch = m.via === "fallback" ? null : readBranch(m.gitDir);
   const file = dayFilePath(m.root, meta.logDir, now, shortHostname(cfg.host || env.INTENT_HOST || undefined));
+  if (promptId) {
+    // A message sent while the agent is still working shares its turn's prompt_id (observed).
+    // Give it the next part ID, in arrival order, which is how the export numbers them too.
+    // Same ID and same text means the hook fired twice for one prompt: log it once.
+    const prior = existsSync(file) ? parseEntries(readFileSync(file, "utf8")) : [];
+    for (let part = 0; ; ) {
+      const hit = prior.find((e) => e.id === id);
+      if (!hit) break;
+      if (hit.text === text) return { status: "skip:duplicate", id, file };
+      id = idFromPromptId(promptId, ++part);
+    }
+  }
   appendEntry(file, formatEntry({ date: now, id, sessionId, branch, src: "hook", text }));
   return { status: "written", id, file };
 }

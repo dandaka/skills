@@ -1,5 +1,5 @@
 ---
-name: intent
+name: intent-log
 description: Project memory in two layers. L1 is CONTEXT.md at the repo root (goal, state, map, decisions, open threads, gotchas; read first, kept ≤150 lines). L2 is an append-only markdown log of every prompt the user typed, written by a UserPromptSubmit hook and used only for retrospectives. Use when the user wants to opt a repo in ("init intent", "set up CONTEXT.md"), backfill history, run a retro ("retro", "what did I keep asking for", "where was the friction"), a cross-project harness retro ("retro --all"), see status, or commit the log.
 ---
 
@@ -9,21 +9,21 @@ description: Project memory in two layers. L1 is CONTEXT.md at the repo root (go
 - **L2, `<log_dir>/YYYY/YYYY-MM-DD.<host>.md`** (default `log_dir: log/intent`): every prompt the user typed, written by the hook. **Never read L2 during normal work.** It exists only for retros.
 - **Retro**: periodic analysis of L2. It fixes L1 and proposes harness changes (skills, hooks, CLAUDE.md rules, tools, testing approaches).
 
-All commands live in `~/.claude/skills/intent/`. `cli.ts` dispatches to all of them.
+All commands live in `~/.claude/skills/intent-log/`. `cli.ts` dispatches to all of them.
 
 ## Commands
 
 | Command | When |
 |---------|------|
-| `bun ~/.claude/skills/intent/cli.ts init [repo]` | Opt a repo in |
-| `bun ~/.claude/skills/intent/export.ts --all --dry-run` | Preview the backfill: project → count → date range |
-| `bun ~/.claude/skills/intent/export.ts --project <repo> [--since YYYY-MM-DD]` | Backfill one repo from transcripts |
-| `bun ~/.claude/skills/intent/cli.ts retro [repo] [--since YYYY-MM-DD]` | Per-project retro bundle |
-| `bun ~/.claude/skills/intent/cli.ts retro --all` | Cross-project (harness) retro bundle |
-| `bun ~/.claude/skills/intent/retro.ts --mark-done [repo\|--all]` | After approved proposals are applied |
-| `bun ~/.claude/skills/intent/cli.ts status [repo]` | Entries, last entry and last retro per repo |
-| `bun ~/.claude/skills/intent/cli.ts commit [repo]` | Commit only the log dir |
-| `bun ~/.claude/skills/intent/register.ts [--check]` | Register the hook on this machine (only on request) |
+| `bun ~/.claude/skills/intent-log/cli.ts init [repo]` | Opt a repo in |
+| `bun ~/.claude/skills/intent-log/export.ts --all --dry-run` | Preview the backfill: project → count → date range |
+| `bun ~/.claude/skills/intent-log/export.ts --project <repo> [--since YYYY-MM-DD]` | Backfill one repo from transcripts |
+| `bun ~/.claude/skills/intent-log/cli.ts retro [repo] [--since YYYY-MM-DD]` | Per-project retro bundle |
+| `bun ~/.claude/skills/intent-log/cli.ts retro --all` | Cross-project (harness) retro bundle |
+| `bun ~/.claude/skills/intent-log/retro.ts --mark-done [repo\|--all]` | After approved proposals are applied |
+| `bun ~/.claude/skills/intent-log/cli.ts status [repo]` | Entries, last entry and last retro per repo |
+| `bun ~/.claude/skills/intent-log/cli.ts commit [repo]` | Commit only the log dir |
+| `bun ~/.claude/skills/intent-log/register.ts [--check]` | Register the hook on this machine (only on request) |
 
 ### init
 
