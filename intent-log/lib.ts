@@ -140,6 +140,16 @@ export function mapRepo(cwd: string, knownRoots: readonly string[]): RepoMatch {
   return best ? { kind: "repo", root: best, via: "fallback" } : { kind: "unmapped", cwd };
 }
 
+/** Rewrite a cwd under a renamed or moved repo's old path to its current root (longest alias wins). */
+export function applyAliases(cwd: string, aliases: Readonly<Record<string, string>> = {}): string {
+  const p = trimSlash(cwd);
+  let best: string | undefined;
+  for (const from of Object.keys(aliases)) {
+    if ((p === from || p.startsWith(`${from}/`)) && (!best || from.length > best.length)) best = from;
+  }
+  return best === undefined ? cwd : aliases[best]! + p.slice(best.length);
+}
+
 // ============================================================== CONTEXT.md frontmatter
 
 export const DEFAULT_LOG_DIR = "log/intent";
@@ -195,6 +205,8 @@ export interface IntentConfig {
   repos: string[];
   /** Optional stable host label; overrides os.hostname() for per-host file names. */
   host?: string;
+  /** Old path → current repo root, for repos that were renamed or moved (used by the export). */
+  aliases?: Record<string, string>;
 }
 
 export function configPath(): string {
@@ -218,6 +230,13 @@ export function readConfig(path: string = configPath()): IntentConfig {
   };
   if (typeof raw.home === "string") cfg.home = trimSlash(expandHome(raw.home));
   if (typeof raw.host === "string" && raw.host) cfg.host = raw.host;
+  const al = (raw as { aliases?: unknown }).aliases;
+  if (al && typeof al === "object" && !Array.isArray(al)) {
+    cfg.aliases = {};
+    for (const [from, to] of Object.entries(al as Record<string, unknown>)) {
+      if (typeof to === "string") cfg.aliases[trimSlash(expandHome(from))] = trimSlash(expandHome(to));
+    }
+  }
   return cfg;
 }
 

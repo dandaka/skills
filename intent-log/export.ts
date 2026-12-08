@@ -30,6 +30,7 @@ import {
   readConfig,
   readContextMeta,
   shortHostname,
+  applyAliases,
 } from "./lib.ts";
 
 export interface ExportOptions {
@@ -233,18 +234,20 @@ export async function runExport(opts: ExportOptions = {}): Promise<ExportReport>
   // root next to the configured ones, so a deleted worktree of a live repo is not "unmapped".
   const repoOf = new Map<string, string | null>();
   const dead: string[] = [];
+  // Config `aliases` point a renamed or moved repo's old path at its current root.
+  const real = (cwd: string) => applyAliases(cwd, cfg.aliases);
   for (const cwd of new Set(recs.map((r) => r.p.cwd ?? ""))) {
     if (!cwd) continue;
-    if (!statSync(cwd, { throwIfNoEntry: false })) {
+    if (!statSync(real(cwd), { throwIfNoEntry: false })) {
       dead.push(cwd);
       continue;
     }
-    const m = mapRepo(cwd, knownRoots);
+    const m = mapRepo(real(cwd), knownRoots);
     repoOf.set(cwd, m.kind === "repo" ? m.root : null);
   }
   const fallbackRoots = [...new Set([...knownRoots, ...[...repoOf.values()].filter((r): r is string => !!r)])];
   for (const cwd of dead) {
-    const m = mapRepo(cwd, fallbackRoots);
+    const m = mapRepo(real(cwd), fallbackRoots);
     repoOf.set(cwd, m.kind === "repo" ? m.root : null);
   }
   const mapCwd = (cwd: string): string | null => repoOf.get(cwd) ?? null;

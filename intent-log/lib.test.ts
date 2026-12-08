@@ -539,3 +539,15 @@ describe("import cost", () => {
     expect(ms).toBeLessThan(15);
   });
 });
+
+describe("aliases", () => {
+  test("old path maps to the current root, longest alias wins, others untouched", () => {
+    const { applyAliases } = require("./lib.ts");
+    const a = { "/p/old-name": "/p/new-name", "/p/old-name/sub": "/p/other" };
+    expect(applyAliases("/p/old-name", a)).toBe("/p/new-name");
+    expect(applyAliases("/p/old-name/src/x", a)).toBe("/p/new-name/src/x");
+    expect(applyAliases("/p/old-name/sub/y", a)).toBe("/p/other/y");
+    expect(applyAliases("/p/old-name-2", a)).toBe("/p/old-name-2");
+    expect(applyAliases("/p/elsewhere")).toBe("/p/elsewhere");
+  });
+});
