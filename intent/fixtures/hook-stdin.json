@@ -1,0 +1,10 @@
+{
+  "session_id": "11111111-2222-4333-8444-555555555555",
+  "transcript_path": "/home/user/.claude/projects/-home-user-projects-demo/11111111-2222-4333-8444-555555555555.jsonl",
+  "cwd": "/home/user/projects/demo",
+  "scratchpad_dir": "/tmp/claude-0/-home-user-projects-demo/11111111-2222-4333-8444-555555555555/scratchpad",
+  "prompt_id": "f0000000-0000-4000-8000-000000000001",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Add a retry to the upload step"
+}
