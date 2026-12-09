@@ -9,27 +9,27 @@ description: Project memory in two layers. L1 is CONTEXT.md at the repo root (go
 - **L2, `<log_dir>/YYYY/YYYY-MM-DD.<host>.md`** (default `log_dir: log/intent`): every prompt the user typed, written by the hook. **Never read L2 during normal work.** It exists only for retros.
 - **Retro**: periodic analysis of L2. It fixes L1 and proposes harness changes (skills, hooks, CLAUDE.md rules, tools, testing approaches).
 
-All commands live in `~/.claude/skills/intent-log/`. `cli.ts` dispatches to all of them.
+All commands live in `~/.claude/skills/intent-log/scripts/`. `cli.ts` dispatches to all of them.
 
 ## Commands
 
 | Command | When |
 |---------|------|
-| `bun ~/.claude/skills/intent-log/cli.ts init [repo]` | Opt a repo in |
-| `bun ~/.claude/skills/intent-log/export.ts --all --dry-run` | Preview the backfill: project → count → date range |
-| `bun ~/.claude/skills/intent-log/export.ts --project <repo> [--since YYYY-MM-DD]` | Backfill one repo from transcripts |
-| `bun ~/.claude/skills/intent-log/cli.ts retro [repo] [--since YYYY-MM-DD]` | Per-project retro bundle |
-| `bun ~/.claude/skills/intent-log/cli.ts retro --all` | Cross-project (harness) retro bundle |
-| `bun ~/.claude/skills/intent-log/retro.ts --mark-done [repo\|--all]` | After approved proposals are applied |
-| `bun ~/.claude/skills/intent-log/cli.ts status [repo]` | Entries, last entry and last retro per repo |
-| `bun ~/.claude/skills/intent-log/cli.ts commit [repo]` | Commit only the log dir |
-| `bun ~/.claude/skills/intent-log/register.ts [--check]` | Register the hook on this machine (only on request) |
+| `bun ~/.claude/skills/intent-log/scripts/cli.ts init [repo]` | Opt a repo in |
+| `bun ~/.claude/skills/intent-log/scripts/export.ts --all --dry-run` | Preview the backfill: project → count → date range |
+| `bun ~/.claude/skills/intent-log/scripts/export.ts --project <repo> [--since YYYY-MM-DD]` | Backfill one repo from transcripts |
+| `bun ~/.claude/skills/intent-log/scripts/cli.ts retro [repo] [--since YYYY-MM-DD]` | Per-project retro bundle |
+| `bun ~/.claude/skills/intent-log/scripts/cli.ts retro --all` | Cross-project (harness) retro bundle |
+| `bun ~/.claude/skills/intent-log/scripts/retro.ts --mark-done [repo\|--all]` | After approved proposals are applied |
+| `bun ~/.claude/skills/intent-log/scripts/cli.ts status [repo]` | Entries, last entry and last retro per repo |
+| `bun ~/.claude/skills/intent-log/scripts/cli.ts commit [repo]` | Commit only the log dir |
+| `bun ~/.claude/skills/intent-log/scripts/register.ts [--check]` | Register the hook on this machine (only on request) |
 
 ### init
 
 `init` is idempotent. Re-running it changes nothing, and it never overwrites an existing `CONTEXT.md`. It:
 
-1. Creates `CONTEXT.md` from `templates/CONTEXT.md`, pre-filled from the README, CLAUDE.md headings, package.json and the last ~15 commit subjects. **Then you refine the prose.** Write the Goal paragraph, summarise the commits into Current state and delete the raw list, and annotate the Map. Route to existing docs (goal docs, setup guides, key skills) without copying them.
+1. Creates `CONTEXT.md` from `scripts/templates/CONTEXT.md`, pre-filled from the README, CLAUDE.md headings, package.json and the last ~15 commit subjects. **Then you refine the prose.** Write the Goal paragraph, summarise the commits into Current state and delete the raw list, and annotate the Map. Route to existing docs (goal docs, setup guides, key skills) without copying them.
 2. Creates the log dir.
 3. Appends the CONTEXT.md rule line to `CLAUDE.md`, if the repo has one. If it doesn't, init only reports that.
 4. Adds the repo to `~/.config/intent/config.json` (`repos`). It also sets `home` if that is unset.

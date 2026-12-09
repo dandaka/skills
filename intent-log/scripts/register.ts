@@ -28,7 +28,7 @@ export function defaultCommand(): string {
   return `${shq(bun)} ${shq(HOOK_PATH)}`;
 }
 
-const INTENT_HOOK_RE = /(^|[\s"'/])intent-log\/hook\.ts(["'\s]|$)/;
+const INTENT_HOOK_RE = /(^|[\s"'/])intent-log\/(scripts\/)?hook\.ts(["'\s]|$)/;
 
 /** The command of an already-registered intent hook, or null. */
 export function findIntentHook(settings: Settings): string | null {

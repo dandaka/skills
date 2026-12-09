@@ -29,7 +29,7 @@ git clone https://github.com/dandaka/skills.git ~/.claude/skills
 Register the capture hook on this machine:
 
 ```bash
-bun ~/.claude/skills/intent-log/register.ts
+bun ~/.claude/skills/intent-log/scripts/register.ts
 ```
 
 This adds one `UserPromptSubmit` hook to `~/.claude/settings.json` and writes a timestamped backup of the file first. It is idempotent. `--check` only reports whether the hook is registered.
@@ -39,7 +39,7 @@ The hook does nothing in a repo until that repo is opted in.
 ## Opt a repo in
 
 ```bash
-bun ~/.claude/skills/intent-log/cli.ts init ~/path/to/repo
+bun ~/.claude/skills/intent-log/scripts/cli.ts init ~/path/to/repo
 ```
 
 `init` is idempotent and never overwrites an existing `CONTEXT.md`. It:
@@ -84,7 +84,7 @@ The hook never runs git and never prints. Errors go to `~/Library/Logs/intent-ho
 All commands go through `cli.ts`:
 
 ```bash
-bun ~/.claude/skills/intent-log/cli.ts <command>
+bun ~/.claude/skills/intent-log/scripts/cli.ts <command>
 ```
 
 - `init [repo]`: opt a repo in.
@@ -137,15 +137,16 @@ Do not register the hook on a machine whose checkouts must stay clean, such as a
 ## Development
 
 ```bash
-cd ~/.claude/skills/intent-log && bun install && bun test
+cd ~/.claude/skills/intent-log/scripts && bun install && bun test
 ```
 
 Run the tests with `TMPDIR` pointing outside any opted-in repo, or the hook tests can write a stray log file into it.
 
 Files:
 
-- `hook.ts`: the capture hook.
-- `lib.ts`: prompt cleaning, redaction, entry format, config.
-- `init.ts`, `export.ts`, `retro.ts`, `register.ts`, `cli.ts`: the commands.
-- `templates/CONTEXT.md`: the L1 template.
 - `SKILL.md`: instructions for the agent.
+- `scripts/`: the code.
+  - `hook.ts`: the capture hook.
+  - `lib.ts`: prompt cleaning, redaction, entry format, config.
+  - `init.ts`, `export.ts`, `retro.ts`, `register.ts`, `cli.ts`: the commands.
+  - `templates/CONTEXT.md`: the L1 template.
