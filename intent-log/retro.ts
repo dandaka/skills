@@ -15,7 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { type ParsedEntry, findGitRoot, localDate, parseEntries, readConfig, readContextMeta } from "./lib.ts";
+import { type ParsedEntry, findGitRoot, localDate, parseEntries, readConfig, readContextMeta, slashCommandName } from "./lib.ts";
 
 // ============================================================== gathering
 
@@ -193,7 +193,7 @@ export interface PhraseHit {
 export function repeatedPhrases(entries: LogEntry[], limit = 20): PhraseHit[] {
   const map = new Map<string, LogEntry[]>();
   for (const e of entries) {
-    if (e.text.startsWith("/")) continue; // slash commands are counted separately
+    if (slashCommandName(e.text)) continue; // slash commands are counted separately
     const tk = tokens(e.text);
     const seen = new Set<string>();
     for (let n = 3; n <= 5; n++) {
@@ -263,7 +263,7 @@ export function oneOffTopics(entries: LogEntry[], limit = 20): Topic[] {
   const lastDay = entries[entries.length - 1]!.day;
   const map = new Map<string, LogEntry[]>();
   for (const e of entries) {
-    if (e.text.startsWith("/")) continue;
+    if (slashCommandName(e.text)) continue;
     for (const t of new Set(tokens(e.text))) {
       if (t.length < 5 || STOP.has(t) || /\d/.test(t)) continue;
       map.set(t, [...(map.get(t) ?? []), e]);
@@ -303,8 +303,8 @@ export function computeSignals(entries: LogEntry[], gapHours = 48): Signals {
       s.count++;
       s.last = stamp;
     } else sess.set(e.session, { count: 1, first: stamp, last: stamp });
-    const c = e.text.match(/^\/[\w:.-]+/);
-    if (c) cmds.set(c[0], (cmds.get(c[0]) ?? 0) + 1);
+    const c = slashCommandName(e.text);
+    if (c) cmds.set(c, (cmds.get(c) ?? 0) + 1);
   }
   const sig: Signals = {
     total: entries.length,

@@ -158,6 +158,28 @@ describe("hygiene", () => {
     }
   });
 
+  test("noise fixture: harness blocks, agent hand-backs and the canned commit prompt are not logged", () => {
+    const noise = readFileSync(join(FIX, "transcript-noise.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const prompt = (starts: string): string => noise.find((o) => (o.message.content as string).startsWith(starts)).message.content;
+    const hook = (p: string, n: number) =>
+      runHook(input({ prompt_id: `f0000000-0000-4000-8000-00000000020${n}`, prompt: p }), { env: baseEnv(), now: NOW });
+
+    expect(hook(prompt("<cu_window_hints>"), 1).status).toBe("skip:injected");
+    expect(hook(prompt("<agent-message from="), 2).status).toBe("skip:injected");
+    expect(hook(prompt("Another Claude session sent a message:"), 3).status).toBe("skip:injected");
+    expect(hook(prompt("Commit the working tree changes with a sensible message."), 4).status).toBe("skip:injected");
+
+    // typed text with a harness block appended: the text is logged, the block is not
+    const mixed = hook(prompt("check @sql"), 5);
+    expect(mixed.status).toBe("written");
+    expect(entries(repo).find((x) => x.id === mixed.id)?.text).toBe("check @sql — challenge.sql");
+
+    // a checksum argument is logged as typed
+    const sha = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+    const cmd = hook(`/auto-mode-setup --expect-sha256 ${sha} --apply-file "/tmp/p.json"`, 6);
+    expect(entries(repo).find((x) => x.id === cmd.id)?.text).toBe(`/auto-mode-setup --expect-sha256 ${sha} --apply-file "/tmp/p.json"`);
+  });
+
   test("slash command is recorded as its command line", () => {
     runHook(input({ prompt_id: "f0000000-0000-4000-8000-0000000000cc", prompt: "/sync-transcripts" }), { env: baseEnv(), now: NOW });
     expect(entries(repo).some((x) => x.text === "/sync-transcripts")).toBe(true);

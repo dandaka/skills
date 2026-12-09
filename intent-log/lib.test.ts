@@ -30,6 +30,7 @@ import {
   redactSecrets,
   reduceSlashCommand,
   shortHostname,
+  slashCommandName,
   stripInjectedBlocks,
   stripWorktreeSuffix,
 } from "./lib.ts";
@@ -303,6 +304,86 @@ describe("transcript filter (old shape, no origin fields)", () => {
     const last = got[2]!;
     expect(last.promptId).toBeUndefined();
     expect(last.id).toBe(idFromContent(last.sessionId, last.rawText, 0));
+  });
+});
+
+// One record per thing that slipped into the first real log; see fixtures/transcript-noise.jsonl.
+describe("transcript filter (noise fixture: only what the user typed)", () => {
+  const lines = readJsonl("transcript-noise.jsonl");
+  const SHA = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+  const textOf = (o: { message: { content: string } }) => o.message.content;
+  const kept = (pick: (raw: string) => boolean) =>
+    lines.filter((l) => pick(textOf(l))).map((l) => promptFromTranscriptLine(l)?.text ?? null);
+
+  test("keeps exactly the typed prompts", () => {
+    expect(lines.map((l) => promptFromTranscriptLine(l)).filter(Boolean).map((p) => p!.text)).toEqual([
+      "/home/user/projects/demo/docs/HANDOFF.md",
+      "check @sql — challenge.sql",
+      "Commit the working tree changes with a sensible message. Then push.",
+      `/auto-mode-setup --expect-sha256 ${SHA} --apply-file "/tmp/ccd-auto-mode/proposal.json"`,
+    ]);
+  });
+
+  test("1. non-interactive runs (claude -p / Agent SDK) are dropped by their metadata", () => {
+    const pipeline = lines.filter((l) => textOf(l).startsWith("You are "));
+    expect(pipeline.length).toBe(3);
+    for (const l of pipeline) {
+      expect(isHumanTurnMeta(l)).toBe(false);
+      expect(cleanPrompt(textOf(l))).not.toBeNull(); // nothing in the text gives them away
+    }
+    // old CLI inside a desktop session: sdk prompt, permissionMode stamped, no origin
+    expect(pipeline[0]).toMatchObject({ entrypoint: "claude-desktop", promptSource: "sdk", permissionMode: "bypassPermissions" });
+    expect(pipeline[0].origin ?? pipeline[0].turnOrigin).toBeUndefined();
+    expect(pipeline[1].entrypoint).toBe("sdk-cli");
+    expect(pipeline[2].turnOrigin).toBe("sdk");
+    // the same old CLI, typed by the user: no origin and no permissionMode → kept
+    const typed = lines.find((l) => textOf(l).endsWith("HANDOFF.md"));
+    expect(typed.origin ?? typed.permissionMode).toBeUndefined();
+    expect(isHumanTurnMeta(typed)).toBe(true);
+    // an sdk-sourced prompt with a human origin is kept whatever the permission mode
+    expect(isHumanTurnMeta({ ...pipeline[0], origin: { kind: "human" } })).toBe(true);
+  });
+
+  test("2. a harness block is stripped; a prompt that is only the block is dropped", () => {
+    expect(kept((t) => t.includes("<cu_window_hints>"))).toEqual(["check @sql — challenge.sql", null]);
+    expect(isInjectedPrompt("<cu_window_hints>The user is pointing at: window x</cu_window_hints>")).toBe(true);
+  });
+
+  test("3. subagent <agent-message> hand-backs are dropped", () => {
+    expect(kept((t) => t.includes("<agent-message"))).toEqual([null, null]);
+    for (const l of lines.filter((l) => textOf(l).includes("<agent-message"))) expect(cleanPrompt(textOf(l))).toBeNull();
+    expect(isInjectedPrompt("why did the <agent-message> block get logged?")).toBe(false);
+  });
+
+  test("4. the desktop app's canned commit prompt is dropped, only on an exact match", () => {
+    expect(kept((t) => t.startsWith("Commit the working tree"))).toEqual([
+      null,
+      "Commit the working tree changes with a sensible message. Then push.",
+    ]);
+    expect(cleanPrompt("  Commit the working tree changes with a sensible message.\n")).toBeNull();
+    expect(cleanPrompt("commit the working tree changes with a sensible message")).not.toBeNull();
+  });
+
+  test("5. the value of a checksum flag is not redacted", () => {
+    expect(kept((t) => t.includes("expect-sha256"))[0]).toContain(`--expect-sha256 ${SHA} `);
+    expect(redactSecrets(`run --sha256=${SHA}`)).toBe(`run --sha256=${SHA}`);
+    expect(redactSecrets(`run --checksum "${SHA}"`)).toBe(`run --checksum "${SHA}"`);
+    // the same hex anywhere else is still treated as a secret
+    expect(redactSecrets(`token ${SHA}`)).toBe("token [REDACTED]");
+    expect(redactSecrets(`--expect-sha256 ${SHA} --token ${SHA}`)).toBe(`--expect-sha256 ${SHA} --token [REDACTED]`);
+  });
+});
+
+describe("slash command name", () => {
+  test("a command is one token; an absolute path is not a command", () => {
+    expect(slashCommandName("/sync-transcripts")).toBe("/sync-transcripts");
+    expect(slashCommandName("/deep-research compare queue libraries")).toBe("/deep-research");
+    expect(slashCommandName("/context-mode:ctx-stats")).toBe("/context-mode:ctx-stats");
+    expect(slashCommandName("/model\nhaiku")).toBe("/model");
+    expect(slashCommandName("/Users/me/projects/demo/docs/HANDOFF.md")).toBeNull();
+    expect(slashCommandName("/home/user/notes.md read this and continue")).toBeNull();
+    expect(slashCommandName("/ 2 is half")).toBeNull();
+    expect(slashCommandName("see /sync-transcripts")).toBeNull();
   });
 });
 

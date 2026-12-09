@@ -85,6 +85,27 @@ describe("markers", () => {
 describe("signals on a crafted log", () => {
   const sig = () => computeSignals(gatherEntries(repo, LOG, "2026-11-02"));
 
+  test("a prompt that starts with an absolute path is not a slash command", () => {
+    const r = join(tmp, "paths");
+    mkdirSync(join(r, ".git"), { recursive: true });
+    writeFileSync(join(r, "CONTEXT.md"), ctx());
+    const S = "dddddddd-4444";
+    add(r, "2026-11-04", "09:00:00", "hosta", S, "/Users/me/projects/demo/docs/HANDOFF.md");
+    add(r, "2026-11-04", "09:01:00", "hosta", S, "/Users/me/projects/demo/docs/runbook.md follow the kubernetes rollout steps");
+    add(r, "2026-11-04", "09:02:00", "hosta", S, "/home/me/notes/plan.md and then follow the kubernetes rollout steps again");
+    add(r, "2026-11-04", "09:03:00", "hosta", S, "/sync-transcripts");
+    add(r, "2026-11-04", "09:04:00", "hosta", S, "/deep-research follow the kubernetes rollout steps");
+    add(r, "2026-11-04", "09:05:00", "hosta", S, "/sync-transcripts now");
+    const s = computeSignals(gatherEntries(r, LOG));
+    expect(s.total).toBe(6);
+    expect(s.commands).toEqual([
+      ["/sync-transcripts", 2],
+      ["/deep-research", 1],
+    ]);
+    // path prompts are prose: they count towards repeated phrases, real slash commands do not
+    expect(s.phrases.find((p) => p.phrase.includes("kubernetes rollout steps"))?.count).toBe(2);
+  });
+
   test("counts per day and session", () => {
     const s = sig();
     expect(s.total).toBe(8);

@@ -112,6 +112,18 @@ describe("export: filtering and IDs", () => {
     expect(new Set(got.map((e) => e.id)).size).toBe(got.length);
   });
 
+  test("noise fixture: pipeline runs, harness blocks, agent hand-backs and the canned commit prompt stay out", async () => {
+    const repo = makeRepo("demo");
+    transcript("-demo", "22222222.jsonl", fixtureLines("transcript-noise.jsonl", repo));
+    await run(repo);
+    expect(entriesOf(repo).map((e) => e.text)).toEqual([
+      `${repo}/docs/HANDOFF.md`,
+      "check @sql — challenge.sql",
+      "Commit the working tree changes with a sensible message. Then push.",
+      '/auto-mode-setup --expect-sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 --apply-file "/tmp/ccd-auto-mode/proposal.json"',
+    ]);
+  });
+
   test("old-shape transcripts (no origin fields, no promptId) are exported", async () => {
     const repo = makeRepo("demo");
     transcript("-demo", "aaaa.jsonl", fixtureLines("transcript-old.jsonl", repo));

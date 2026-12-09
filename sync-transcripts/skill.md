@@ -157,6 +157,17 @@ conversation at home"). Rerun `--untitled` at the end; it should print nothing.
 List all newly created files with their titles and dates. Commit the new files and
 `log/calls/*-index.json` in dn-kb (a post-commit hook pushes).
 
+Then, in manual runs:
+
+- **Links.** End with a GitHub link to every new transcript
+  (`https://github.com/dandaka/dn-kb/blob/main/log/calls/...`), without being asked.
+- **Missed calls.** Compare today's calendar events (`gog`, see the `calendar` skill)
+  with the transcripts found, and list any call that has no recording.
+- **Names.** Take client and participant names from the calendar invite, not from the
+  transcript. ASR mangles them ("Nito", not "nido") and can invent a topic outright.
+- **Deals.** If a transcript mentions a known deal, list it and ask before touching
+  `work/pipeline.md`. Never write deal state there unattended.
+
 ## Notes
 
 - Hyprnote sessions with transcripts < 500 bytes are automatically skipped (no real content)
