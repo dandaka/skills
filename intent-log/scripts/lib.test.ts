@@ -104,6 +104,22 @@ describe("redaction", () => {
     }
   });
 
+  test("redacts the shapes missed in the bracos backfill (retro 2026-12-10)", () => {
+    // Fake fixtures with the same shapes, split so secret scanners skip them.
+    const accessKeyId = "J1P5Q" + "C4RY3R10K9C1FLM";
+    expect(redactSecrets(`access\n${accessKeyId}\nsecret`)).toBe("access\n[REDACTED]\nsecret");
+    const enrollment = "bbde_" + "zTjghBLzEjMvLopLhRfUXdUIjyKZedTemueoTUSuMjce";
+    expect(redactSecrets(`curl -H 'X-BB-Enrollment: ${enrollment}' https://x.example/install`)).toBe(
+      "curl -H 'X-BB-Enrollment: [REDACTED]' https://x.example/install",
+    );
+    expect(redactSecrets(`token ${enrollment} x`)).toBe("token [REDACTED] x");
+    const prefixed = "apikey_" + "2503afbe64d11164f88843280070a8102e6";
+    expect(redactSecrets(`key ${prefixed}_rest`)).not.toContain("2503afbe");
+    // Plain words and ordinary identifiers survive.
+    for (const k of ["SOMETHINGLIKEALLCAPS20", "issue_number_with_a_long_snake_case_name_here", "HTTPSERVERCONFIG2026A"])
+      expect(redactSecrets(`see ${k} now`)).toBe(`see ${k} now`);
+  });
+
   test("redacts password= and similar assignments", () => {
     expect(redactSecrets("db password=hunter2pass ok")).toBe("db password=[REDACTED] ok");
     expect(redactSecrets('PASSWORD: "s3cret value"')).toBe("PASSWORD: [REDACTED]");

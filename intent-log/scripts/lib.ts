@@ -274,6 +274,23 @@ const KEY_PATTERNS: RegExp[] = [
   /\bnpm_[A-Za-z0-9]{30,}/g,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
 ];
+/**
+ * Shapes the fixed patterns above missed in the bracos backfill (retro 2026-12-10):
+ * a 20-char access key ID (R2/S3-style, letters and digits), and a short lowercase
+ * prefix + `_` + a 32+ char token (`bbde_…`, `apikey_<hex>`). Both are checked for
+ * mixed characters so plain words and snake_case identifiers survive.
+ */
+const ACCESS_KEY_ID_RE = /\b(?=[A-Z0-9]{20}\b)(?=(?:[A-Z]*[0-9]){3})(?=(?:[0-9]*[A-Z]){3})[A-Z0-9]{20}\b/g;
+const PREFIXED_TOKEN_RE = /\b[a-z]{2,8}_([A-Za-z0-9]{32,})(?![A-Za-z0-9])/g;
+function mixedToken(run: string): boolean {
+  const lower = /[a-z]/.test(run);
+  const upper = /[A-Z]/.test(run);
+  const digit = /[0-9]/.test(run);
+  return (lower && upper) || (digit && (lower || upper));
+}
+/** An HTTP header value passed on a command line: `-H 'X-Token: <value>'`. */
+const HEADER_VALUE_RE = /(-H\s+["'][A-Za-z0-9-]+:\s*)([^"'\s]{16,})/g;
+
 const ASSIGN_RE =
   /(?<![A-Za-z0-9])(password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)(\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;]+)/gi;
 const URL_RE = /https?:\/\/[^\s<>"'`)\]]+/g;
@@ -315,6 +332,9 @@ function redactRuns(seg: string): string {
 export function redactSecrets(text: string): string {
   let t = text;
   for (const re of KEY_PATTERNS) t = t.replace(re, REDACTED);
+  t = t.replace(ACCESS_KEY_ID_RE, REDACTED);
+  t = t.replace(PREFIXED_TOKEN_RE, (m, run: string) => (mixedToken(run) ? REDACTED : m));
+  t = t.replace(HEADER_VALUE_RE, (_m, head: string) => `${head}${REDACTED}`);
   t = t.replace(ASSIGN_RE, (_m, k: string, sep: string) => `${k}${sep}${REDACTED}`);
   let out = "";
   let last = 0;
