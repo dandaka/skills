@@ -1,9 +1,9 @@
 ---
 name: doc
-description: Create Google Docs and Google Sheets with the gog CLI for sharing with external parties (clients, partners, investors, anyone outside the team). Use whenever the user says "doc", "docs", "sheet", "sheets", "gdoc" or "gog", or asks for a document, spreadsheet or write-up that someone else will read. Prefer this over Claude Docs, Artifacts, local .md/.docx/.xlsx files or other connectors when the result is to be shared outside.
+description: Create Google Docs and Google Sheets with the gog CLI for sharing with external parties (clients, partners, investors, anyone outside the team). Use whenever the user says "doc", "docs", "sheet", "sheets", "gdoc" or "gog", or asks for a document, spreadsheet or write-up that someone else will read, or to update a shared Google Doc (a checklist, a brief). Prefer this over Claude Docs, Artifacts, local .md/.docx/.xlsx files or other connectors when the result is to be shared outside.
 metadata:
   author: dandaka
-  version: "1.0"
+  version: "1.1"
 allowed-tools: Bash(gog *)
 ---
 
@@ -39,11 +39,43 @@ Edit later:
 
 ```bash
 gog docs cat <docId> --account "$GOOGLE_ACCOUNT"              # read as text
-gog docs write <docId> --help                                  # replace/append content
+gog docs write <docId> --help                                  # replace/append content (only docs nobody else edits; see below)
 gog docs find-replace <docId> "old" "new" --account "$GOOGLE_ACCOUNT"
 gog docs insert-table --rows=3 --cols=2 <docId> --at-end ...  # native table
 gog docs export <docId> --format pdf ...                       # pdf|docx|md|html|txt
 ```
+
+## Editing a doc other people work in
+
+When others tick, comment on or edit the doc (a checklist a client ticks off,
+a shared brief), **edit it in place, never rewrite it.** The Docs API can't read
+or set a checkbox's ticked state, so `write --replace` (or any rewrite) unticks
+every box and drops comment anchors.
+
+```bash
+gog docs paragraphs list <docId> -p --account "$GOOGLE_ACCOUNT"   # index, start, end, style, text
+gog docs edit <docId> "old text" "new text" --account "$GOOGLE_ACCOUNT"   # change wording in place
+# Add an item: insert plain text plus "\n" at the start of an existing item.
+# The new paragraph joins that item's list (same checkbox list) and copies its text style.
+gog docs insert <docId> --at "Start of an existing item" "Label: rest of the new item
+" --account "$GOOGLE_ACCOUNT"
+gog docs format <docId> --match "rest of the new item" --no-bold --account "$GOOGLE_ACCOUNT"   # fix inherited bold
+# Remove a paragraph: take its start/end from `paragraphs list`. Each delete
+# shifts later indices, so re-list before the next one (or delete bottom-up).
+gog docs delete <docId> --start <start> --end <end> --force --account "$GOOGLE_ACCOUNT"
+```
+
+- **Don't use `insert --markdown` in a checklist.** It turned the doc's
+  checklist into plain bullets, wrote `[x]` as literal text, bolded the whole
+  item and left empty bullets.
+- **Moving an item** (open → Done) means inserting the new text under Done
+  and deleting the old paragraph. The inserted item comes in unticked, so tell
+  the user which boxes to tick by hand.
+- **Try the script on a copy first** (`gog docs copy <docId> "zz test"`, then
+  `gog drive delete <copyId> --force`). The copy shows layout and formatting
+  but loses ticks, so it can't confirm ticked state.
+- **Check after:** `gog docs export <docId> --format md --out /tmp/x.md` shows
+  checkboxes as `- [x]` and `- [ ]`. Compare the ticked count before and after.
 
 ## Google Sheet
 
