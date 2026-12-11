@@ -45,7 +45,7 @@ GDRIVE_BLOG_FOLDER_ID=...
 | `discord-post` | Generate Discord announcements | — |
 | `frontend-standards` | Evidence-based Figma↔browser frontend protocol: preflight, intent intake, measure→experiment→commit debugging, design vocabulary | `figma-use`, `agent-browser` (CDP) |
 | `gh-issues` | File and triage GitHub issues: epics, native sub-issues, blocked-by dependencies | `gh` |
-| `infisical` | Store and read secrets with Infisical; hidden-input script so a key never passes through chat, terminal or process list | `infisical` |
+| `infisical` | Where secrets live (orgs, projects, folder per repo) and how to store and read them; hidden-input script so a key never passes through chat, terminal or process list | `infisical`; per-machine map in `~/.claude/infisical.local.md` (see `LOCAL.example.md`) |
 | `intent-log` | Project memory: L1 `CONTEXT.md` router, L2 prompt log via UserPromptSubmit hook, transcript backfill, retros that propose L1 and harness fixes | `bun`, `git`, `gh` (visibility check), `jq` |
 | `interview` | Structured interview for implementation plans | — |
 | `job-search` | Scrape PM jobs, deduplicate, post to Google Sheet | `bun`, `sheets-cli` |

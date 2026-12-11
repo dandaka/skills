@@ -1,13 +1,46 @@
 ---
 name: infisical
-description: Store and read secrets with the Infisical CLI. Use whenever the user needs to add, rotate or check an API key, token or password in Infisical, or a tool needs a secret at runtime. Covers the hidden-input command the user runs to store a key without it ever appearing in chat, the terminal or the process list.
+description: Store and read secrets with the Infisical CLI. Use whenever the user needs to add, rotate or check an API key, token or password in Infisical, a tool needs a secret at runtime, or you need to know which Infisical org, project, environment and folder a repo's secrets live in. Covers how projects and folders are laid out, the hidden-input command the user runs to store a key without it ever appearing in chat, the terminal or the process list, and the CLI's traps.
 ---
 
 # Infisical
 
-Secrets live in Infisical and tools read them at runtime. The project's folder and environment
-come from its own docs (e.g. AGENTS.md: `dev` env, folder `/nitoai`). Run every command from
-the project folder, so the CLI finds its `.infisical.json` / `.infisical.yaml`.
+Secrets live in Infisical and tools read them at runtime with `infisical run`. Before
+touching a secret, work out **where** it lives: login profile (org and region), project,
+environment, folder. Read `~/.claude/infisical.local.md` first: it maps each repo and
+personal tool to those four (format in `LOCAL.example.md`). If it's missing, build it from the steps
+in "Mapping a machine" below.
+
+## How it's laid out
+
+- **One shared project, a folder per repo.** Most repos share a single project. Each repo gets
+  its own top-level folder (`/<repo>`), and the project's root `/` holds only a few
+  leftovers. A repo's commands always pass `--path=/<repo>`. Without it you read
+  the root and the tool silently gets the wrong (or no) keys.
+- **Some repos have a project of their own.** A client or team repo can sit in its own project,
+  sometimes in another org on another region (e.g. EU Cloud), with secrets at `/` and its own
+  environments (`dev`, `staging`, `prod`). Those repos usually have their own wrapper script and
+  rules in their `CLAUDE.md` / `AGENTS.md`. Follow the repo's rules over this skill.
+- **A personal project for global tools.** Keys used by personal skills (Cloudflare, Telegram,
+  Hetzner, LLM providers…) sit in a separate personal project, usually `prod` only, at `/`.
+- **Environments:** `dev` and `prod` per project. A folder can exist in one environment and not the
+  other, and the same key can differ between them. Check the environment you mean.
+- **Several orgs, one login each.** Each org (and region) is a CLI login profile:
+  `infisical profile list`. The default profile is one org. Reach another with
+  `--profile <name>` (or `INFISICAL_PROFILE=…`), and `--domain https://eu.infisical.com` for EU.
+
+## Which project a command hits
+
+The CLI picks the project in this order: `--projectId`, then `INFISICAL_PROJECT_ID`, then
+`.infisical.yaml` / `.infisical.json` in the current folder or a parent (the `workspaceId` / `projectId` /
+`project-id` key). So:
+
+- Run from inside the repo, or pass `--projectId` explicitly. In scripts and skills,
+  **always pass `--projectId`, `--env` and `--path`**. A worktree or a `/tmp` cwd may have no
+  config file, and then the CLI uses the wrong project or none.
+- An `.infisical.json` pins a project but not a folder. The folder always comes from `--path`.
+- A repo whose config names a project in another org also needs that org's `--profile`/`--domain`
+  (or its wrapper script). Otherwise you get "project not found" or a hang (see Traps).
 
 ## Rule: a secret never passes through the chat
 
@@ -17,31 +50,51 @@ process list). When the user needs to store a key, give them the hidden-input co
 to run in their own terminal. It asks for the value, doesn't echo it, and doesn't print it.
 
 ```bash
-cd <project folder> && ~/.claude/skills/infisical/scripts/set-secret.sh NAME /folder dev
+cd <repo folder> && ~/.claude/skills/infisical/scripts/set-secret.sh NAME /<folder> dev
 ```
 
-- `NAME`: UPPER_SNAKE_CASE, e.g. `POSTHOG_PERSONAL_API_KEY`.
-- `/folder` (default `/`) and env (default `dev`).
+- `NAME`: UPPER_SNAKE_CASE, e.g. `POSTHOG_PERSONAL_API_KEY`. Folder defaults to `/`, environment to `dev`.
+- Another project or org: prefix it with `INFISICAL_PROJECT_ID=<id>`, and if needed `INFISICAL_PROFILE=<profile>`.
 - It prints only the name, the place, and the value's length, which is enough to spot an empty or truncated paste.
 - Non-secret config (IDs, hosts) can go in a normal `infisical secrets set NAME=value` command.
 
-Tell the user to say when it's done. Then confirm the secret exists by name only:
+Tell the user to say when it's done. Then confirm it by name only (see the listing below).
 
-```bash
-infisical export --env=dev --path=/folder --format=dotenv | cut -d= -f1
-```
+## Reading secrets
 
-## Using secrets
+- Run tools with the secrets injected:
+  `infisical run --projectId <id> --env dev --path /<folder> --silent -- <command>`.
+- Use a value in one shell step without echoing it:
+  `KEY=$(infisical secrets get NAME --env=dev --path=/<folder> --plain --silent)`.
+- **List names only**, as JSON, not dotenv. Multi-line values (PEM keys, `.p8` files) break
+  `--format=dotenv | cut -d= -f1` and spill key material into the output:
+  ```bash
+  infisical export --projectId <id> --env dev --path /<folder> --format json --silent \
+    | python3 -c 'import json,sys; print([x["key"] for x in json.load(sys.stdin)])'
+  ```
+- Folders: `infisical secrets folders get --projectId <id> --env dev --path / -o json` (field `folderName`).
+- Projects in the current org: `infisical secrets-manager projects get -o json` (add `--profile` for another org).
+- Never pass `--show-values` and never print values.
 
-- Run tools with the secrets injected: `infisical run --env=dev --path=/folder -- <command>`.
-- To use a value in a shell step, read it into a variable and use it there. Don't echo it:
-  `KEY=$(infisical secrets get NAME --env=dev --path=/folder --plain --silent)`.
-- `infisical secrets` (the table) masks values unless you pass `--show-values`. Don't pass it.
+## Traps
 
-## Gotchas
+- **A non-tty hang.** With no stored login for a project's region, `infisical run` drops into an
+  interactive region picker and prints nothing, forever. A child `infisical login` in
+  `ps` is the sign. Pass `--domain`/`--profile`, or use the repo's wrapper.
+- **Machine identities can be read-only.** A repo that authenticates with a Universal Auth
+  identity (`INFISICAL_UNIVERSAL_AUTH_*` in `.env.local`) may get 403 on `secrets set`. Edits then
+  go through the dashboard, by whoever the repo's docs name.
+- **The sandbox can't reach the API.** Inside a network sandbox the CLI warns on stderr and serves
+  a stale local cache. A key count from there can be wrong. Run Infisical commands unsandboxed.
+- **`infisical secrets delete` can 404** without `--type=shared`.
+- Not logged in: the user runs `infisical login` themselves (or `infisical login --profile …`).
+- Other secret stores (a client's 1Password vault) are a source, not the runtime store. Copy the
+  value in with `set-secret.sh` rather than having tools call them.
 
-- `infisical secrets delete` can return 404 without `--type=shared`. Pass it.
-- If `infisical` says you're not logged in, the user runs `infisical login` themselves.
-- Other secret stores (like a 1Password vault a client shares) are a source. Copy the value
-  into Infisical with the same hidden-input script, or pipe `op read` into it with no echo,
-  rather than having tools call them directly.
+## Mapping a machine (to write `~/.claude/infisical.local.md`)
+
+1. `infisical profile list`: the orgs and regions.
+2. Per profile: `infisical secrets-manager projects get -o json --profile <p>`: project ids, names, environments.
+3. Per project and environment: walk `secrets folders get` from `/`, then list key names per folder (JSON, as above).
+4. `find ~/projects -maxdepth 2 -name '.infisical.*'`: which repo pins which project. Then grep each repo for
+   `infisical run` to see the `--path`, environment and wrapper it uses.
