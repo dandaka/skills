@@ -30,9 +30,15 @@ Write the content as Markdown first (scratchpad), then import it in one go:
 
 ```bash
 gog docs create "Title" --file /path/to/draft.md --pageless --account "$GOOGLE_ACCOUNT" -j
-# Always pageless by default (user preference). --parent=<folderId> to put it in a folder.
-# Existing doc → pageless: gog docs page-layout <docId> --layout=pageless --account "$GOOGLE_ACCOUNT"
-# Strip YAML frontmatter from the .md before importing.
+# --parent=<folderId> to put it in a folder. Strip YAML frontmatter from the .md before importing.
+```
+
+**Every doc is pageless (user preference), always.** Pass `--pageless` on create, and after
+any rewrite or re-import of a doc (`gog docs write --replace`, `--markdown`) set it again,
+because that can bring the page layout back:
+
+```bash
+gog docs page-layout <docId> --layout=pageless --account "$GOOGLE_ACCOUNT"
 ```
 
 Edit later:
