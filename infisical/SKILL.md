@@ -76,6 +76,26 @@ Tell the user to say when it's done. Then confirm it by name only (see the listi
 - Projects in the current org: `infisical secrets-manager projects get -o json` (add `--profile` for another org).
 - Never pass `--show-values` and never print values.
 
+## Handing a secret to the user (to paste somewhere else)
+
+When the user must paste a value into another app or another agent's secret store, give them a
+command that sends it straight to the clipboard. Never have them copy it off the terminal:
+
+```bash
+infisical secrets get NAME --projectId <id> --env prod --path /<folder> --plain --silent | tr -d '\n' | pbcopy
+```
+
+- Why: `--plain` prints the value with no trailing newline, so zsh prints a highlighted `%` (its
+  "no newline at end" marker) right after it. Copying from the screen picks up that `%`, and the
+  pasted token is wrong. That happened with a 64-character API token: the receiving side got 401
+  until the stray `%` was stripped.
+- `tr -d '\n'` drops any newline, so the clipboard holds the bare value. On Linux, use `xclip -selection clipboard`
+  or `wl-copy` instead of `pbcopy`.
+- To check what they stored without showing it, compare lengths or hash prefixes on both sides, e.g.
+  `printf %s "$VAR" | shasum -a 256 | cut -c1-12`, never the value.
+- If a service rejects a freshly pasted token (401), suspect the paste first (stray `%`, quotes,
+  spaces, newline), then confirm that the server's copy and Infisical's match by hash.
+
 ## Traps
 
 - **A non-tty hang.** With no stored login for a project's region, `infisical run` drops into an
