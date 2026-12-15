@@ -78,21 +78,23 @@ Tell the user to say when it's done. Then confirm it by name only (see the listi
 
 ## Handing a secret to the user (to paste somewhere else)
 
-When the user must paste a value into another app or another agent's secret store, give them a
-command that sends it straight to the clipboard. Never have them copy it off the terminal:
+We often work on a remote machine over SSH, where `pbcopy` and other clipboard tools don't work.
+When the user must paste a value into another app or another agent's secret store, first try to skip
+the paste: pipe the value straight into whatever stores it, for example
+`infisical secrets get NAME … --plain --silent | ssh host 'umask 077; cat > ~/.config/x/token'`.
+When they really have to copy it off the screen, print it with a newline after it:
 
 ```bash
-infisical secrets get NAME --projectId <id> --env prod --path /<folder> --plain --silent | tr -d '\n' | pbcopy
+infisical secrets get NAME --projectId <id> --env prod --path /<folder> --plain --silent; echo
 ```
 
-- Why: `--plain` prints the value with no trailing newline, so zsh prints a highlighted `%` (its
-  "no newline at end" marker) right after it. Copying from the screen picks up that `%`, and the
+- Why the `; echo`: `--plain` prints the value with no trailing newline, so zsh prints a highlighted
+  `%` (its "no newline at end" marker) right after it. Copying from the screen then picks up that `%`, and the
   pasted token is wrong. That happened with a 64-character API token: the receiving side got 401
-  until the stray `%` was stripped.
-- `tr -d '\n'` drops any newline, so the clipboard holds the bare value. On Linux, use `xclip -selection clipboard`
-  or `wl-copy` instead of `pbcopy`.
+  until the stray `%` was stripped. With the trailing newline, zsh prints no `%`.
+- Tell them to select only the value (no spaces, quotes or line break), then `clear` the terminal.
 - To check what they stored without showing it, compare lengths or hash prefixes on both sides, e.g.
-  `printf %s "$VAR" | shasum -a 256 | cut -c1-12`, never the value.
+  `printf %s "$VAR" | shasum -a 256 | cut -c1-12` (`sha256sum` on Linux), never the value.
 - If a service rejects a freshly pasted token (401), suspect the paste first (stray `%`, quotes,
   spaces, newline), then confirm that the server's copy and Infisical's match by hash.
 
