@@ -12,7 +12,9 @@
  * each one is staged into a work folder (_meta.json + extracted audio) and
  * then handed to the existing transcribe-local.py + convert.ts pipeline.
  *
- * Requires Full Disk Access for the host app — the container is TCC-protected.
+ * The container is TCC-protected. All reads of it go through voicememos-copy
+ * (plain C, see voicememos-copy.c), the only binary granted Full Disk Access;
+ * this script works on the copies it leaves in ~/.cache.
  *
  * Usage:
  *   bun voicememos.ts <calls_dir>                    # show new recordings
@@ -21,7 +23,7 @@
  *   bun voicememos.ts <calls_dir> --convert --limit 3
  */
 
-import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from "fs";
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from "fs";
 import { join } from "path";
 
 const CALLS_DIR = process.argv[2];
@@ -31,10 +33,16 @@ if (!CALLS_DIR) {
 }
 
 const INDEX_PATH = join(CALLS_DIR, "voicememos-index.json");
-const VM_DIR = `${process.env.HOME}/Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings`;
-const VM_DB = join(VM_DIR, "CloudRecordings.db");
 const VM_OUT_DIR = join(CALLS_DIR, "voicememos");
 const WORK_DIR = `${process.env.HOME}/.cache/sync-transcripts/voicememos`;
+/** Where voicememos-copy leaves its copies; both paths are fixed in the helper. */
+const DB_SNAPSHOT = join(WORK_DIR, "_db", "CloudRecordings.db");
+const MIRROR_DIR = join(WORK_DIR, "_mirror");
+const COPY_HELPER = `${process.env.HOME}/.local/bin/voicememos-copy`;
+const HELPER_HINT =
+  `voicememos-copy needs Full Disk Access (System Settings → Privacy & Security →\n` +
+  `Full Disk Access → ${COPY_HELPER}). Build it from voicememos-copy.c if it is missing;\n` +
+  `after a rebuild, toggle it off and on again there.`;
 
 const CONVERT_SCRIPT = join(import.meta.dir, "convert.ts");
 const LOCAL_TRANSCRIBE = join(import.meta.dir, "transcribe-local.py");
@@ -63,7 +71,7 @@ interface Recording {
   title: string;
   created_at: string; // local wall-clock
   duration: number; // seconds
-  path: string; // absolute path to the source audio
+  path: string; // bare filename in the Voice Memos Recordings dir
   untitled: boolean;
 }
 
@@ -101,35 +109,24 @@ function deriveTitle(label: string | null, date: string, time: string): { title:
 
 /**
  * The live database is WAL-mode and may be mid-write by the Voice Memos app.
- * Copy db + -wal + -shm to a scratch dir so sqlite can replay the WAL and see
+ * voicememos-copy copies db + -wal + -shm so sqlite can replay the WAL and see
  * recordings that have synced but not yet checkpointed — reading the .db
- * alone would silently miss the newest ones.
+ * alone would silently miss the newest ones. It also prints the audio
+ * filenames present, since this script cannot list the container itself.
  */
-function snapshotDb(): string {
-  if (!existsSync(VM_DB)) {
-    console.error(`Voice Memos database not found at:\n  ${VM_DB}`);
-    console.error(`\nIs Voice Memos iCloud sync enabled on this Mac?`);
+function snapshotDb(): { db: string; present: Set<string> } {
+  if (!existsSync(COPY_HELPER)) {
+    console.error(`Missing ${COPY_HELPER}.\n\n${HELPER_HINT}`);
     process.exit(1);
   }
-  mkdirSync(WORK_DIR, { recursive: true });
-  const snap = join(WORK_DIR, "_db");
-  mkdirSync(snap, { recursive: true });
-  const dest = join(snap, "CloudRecordings.db");
-  try {
-    copyFileSync(VM_DB, dest);
-    for (const ext of ["-wal", "-shm"]) {
-      if (existsSync(VM_DB + ext)) copyFileSync(VM_DB + ext, dest + ext);
-    }
-  } catch (err) {
-    console.error(`Cannot read the Voice Memos database: ${(err as Error).message}`);
-    console.error(
-      `\nThis container is TCC-protected. Grant Full Disk Access to the app running\n` +
-        `this session (System Settings → Privacy & Security → Full Disk Access),\n` +
-        `then fully quit and reopen it — the grant only applies on restart.`
-    );
+  const res = Bun.spawnSync([COPY_HELPER]);
+  if (res.exitCode !== 0) {
+    console.error(`Cannot read the Voice Memos database: ${res.stderr.toString().trim()}`);
+    console.error(`\nIs Voice Memos iCloud sync enabled on this Mac?\n${HELPER_HINT}`);
     process.exit(1);
   }
-  return dest;
+  const present = new Set(res.stdout.toString().split("\n").filter(Boolean));
+  return { db: DB_SNAPSHOT, present };
 }
 
 function query(db: string, sql: string): string[][] {
@@ -146,7 +143,7 @@ function query(db: string, sql: string): string[][] {
 }
 
 function discover(): Recording[] {
-  const db = snapshotDb();
+  const { db, present } = snapshotDb();
   const rows = query(
     db,
     `SELECT ZUNIQUEID, COALESCE(ZCUSTOMLABEL,''), ZPATH, ZDURATION,
@@ -159,8 +156,7 @@ function discover(): Recording[] {
   const recordings: Recording[] = [];
   for (const [id, label, path, dur, created] of rows) {
     // ZPATH is a bare filename in the same Recordings dir.
-    const abs = join(VM_DIR, path);
-    if (!existsSync(abs)) continue; // not downloaded from iCloud yet
+    if (!present.has(path)) continue; // not downloaded from iCloud yet
     const date = created.substring(0, 10);
     const time = created.substring(11, 16);
     const { title, untitled } = deriveTitle(label, date, time);
@@ -169,7 +165,7 @@ function discover(): Recording[] {
       title,
       created_at: created,
       duration: parseFloat(dur) || 0,
-      path: abs,
+      path,
       untitled,
     });
   }
@@ -232,9 +228,16 @@ function stage(rec: Recording): string | null {
   const audio = join(folder, "audio.wav");
   if (existsSync(audio)) return folder;
 
+  const copy = Bun.spawnSync([COPY_HELPER, rec.path]);
+  if (copy.exitCode !== 0) {
+    console.error(`  ✗ voicememos-copy failed: ${copy.stderr.toString().trim()}`);
+    return null;
+  }
+  const source = join(MIRROR_DIR, rec.path);
+
   const res = Bun.spawnSync([
     "ffmpeg", "-nostdin", "-v", "error", "-y",
-    "-i", rec.path,
+    "-i", source,
     "-map", "0:a:0",
     "-ac", "1", "-ar", "16000",
     audio,
@@ -243,6 +246,7 @@ function stage(rec: Recording): string | null {
     console.error(`  ✗ ffmpeg failed: ${res.stderr.toString().trim()}`);
     return null;
   }
+  rmSync(source, { force: true }); // audio.wav is all the pipeline needs
   return folder;
 }
 
