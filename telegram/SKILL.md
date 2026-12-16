@@ -1,6 +1,6 @@
 ---
 name: telegram
-description: Entry point for anything Telegram ("telegram", "tg", "телеграм", "тг"). Explains how we reach Telegram — Telethon (a user account, for reading chats, history and files), where the Telegram secrets live (Infisical, never on disk or in output), and the Kira bot (the founder's Telegram relay into an open Claude session). Also posts messages and article summaries to a channel via the Bot API. Use whenever the user mentions Telegram, TG, a TG chat/group/channel, Kira, or wants to read, search, download from, or post to Telegram.
+description: Entry point for anything Telegram ("telegram", "tg", "телеграм", "тг"). Explains how we reach Telegram — Telethon (a user account, for reading chats, history and files), where the Telegram secrets live (Infisical, never on disk or in output), and the Kira bot (Kira Nova, the agency's PM agent: what she is, who owns her bot's updates, posting as her). Also posts messages and article summaries to a channel via the Bot API. Use whenever the user mentions Telegram, TG, a TG chat/group/channel, Kira, or wants to read, search, download from, or post to Telegram.
 metadata:
   author: dandaka
   version: "2.1"
@@ -14,8 +14,7 @@ Three ways to reach Telegram. Pick by job:
 | Job | Use |
 |-----|-----|
 | Read a chat or group, search history, download files, act as the user | **Telethon** (user account) |
-| Message the founder, or listen to the founder in an open Claude session | **Kira bot** |
-| Post to a team group chat as a bot | **Kira bot**, Bot API `sendMessage` (see "Posting to a group") |
+| Post as Kira in a team group or to the founder, when the user asks | **Kira bot**, Bot API `sendMessage` (see "Posting as Kira") |
 | Post to a channel | **Channel poster** (Bot API, this folder) |
 
 Machine-specific values (Infisical project IDs and paths, bot handle, repo paths) are in
@@ -121,24 +120,26 @@ infisical run --env prod --projectId <PROJECT_ID> --silent -- \
 other gendered languages use feminine forms ("собрала", "сделала", "посмотрела", not
 "собрал"). Proofread verb endings before sending.
 
-Kira is the founder's personal Telegram bot. It is only a relay between the founder's private
-chat and an **open Claude session** (the orchestrator). It has no Claude login of its own.
+Kira Nova is an always-on agent of her own: Accuraten's PM and chief of staff, a bot in
+the Grok Bot app. She is **not** a relay into a Claude session any more (the old
+`kira-orchestrator` launchd poller is retired and uninstalled). Her manual, prompt and setup
+live in the agency repo under `agents/kira-nova/` (path in the local file).
 
-- Code lives in the `kira-orchestrator` repo (path in the local file). Read its `README.md`.
-- An always-on launchd service long-polls the bot and appends the founder's messages to
-  `state/inbox.jsonl`. It accepts only allow-listed user IDs in a private chat.
-- To connect a session: run `bin/kira-listen` under Monitor (max timeout, restart on expiry).
-  Each event: `[telegram #N msg <id> <time>] <text>`. Only one session listens at a time.
-- To reply or notify: `bin/kira-send [--reply <msg id>] "text"`.
-- Service: `bin/service.sh status|restart|logs`. Only one process may poll the token;
-  a second one causes 409 Conflict loops, so never start the bot by hand.
-- `bin/with-token` fetches only Kira's token from Infisical. Its folder and key must match
-  the local file; if Kira stops answering with 401 in `bin/service.sh logs`, the token moved.
+- **A server bridge owns the bot's updates**: `kira-bridge.service` on the agency server
+  long-polls the token and forwards teammates' DMs and group messages to Kira's webhook.
+  It must stay the only `getUpdates` consumer: never poll the token from a Claude session or
+  a script (a second poller gets 409 Conflict and steals her messages).
+- **Who she answers** is set in the bridge (a team allowlist and per-group scopes), not here.
+  See the bridge's README in the growth repo (path in the local file).
+- **To ask Kira something**, the user messages her in Telegram or in the Grok Bot app. A
+  Claude session does not talk to her through the bot.
+- **Sending as Kira** (below) only calls `sendMessage`, which does not touch the bridge.
 
-### Posting to a group
+### Posting as Kira
 
-Kira is also a member of team group chats (chat IDs in the local file). To post there, call
-the Bot API directly with Kira's token; never post from the user's Telethon account.
+Kira posts on her own. Post as her from a Claude session only when the user asks (chat IDs in
+the local file). Call the Bot API directly with Kira's token; never post from the user's
+Telethon account.
 
 ```python
 # post.py: parse_mode HTML, so escape < > & in the text
