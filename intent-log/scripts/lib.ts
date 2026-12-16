@@ -325,7 +325,46 @@ function redactRuns(seg: string): string {
 }
 
 /**
- * Redact API-key shapes everywhere, `password=`-style assignments, and (outside URLs)
+ * Shapes missed in the ac-os backfill (retro 2026-12-16): bank details pasted for an invoice,
+ * phone numbers, and an OAuth callback URL.
+ *
+ * Bank details: after a banking keyword (any of EN/PT/ES/DE/RU), within the same line, the
+ * first IBAN, SWIFT/BIC or 6+ digit account number. The value regexes are case-sensitive, so
+ * ordinary words after the keyword survive.
+ */
+const BANK_KEYWORD_RE =
+  /(?<!\p{L})(account(?:\s*(?:number|no\.?|#))?|acct|iban|routing|swift|bic|sort\s*code|bsb|conta|roteamento|cuenta|kontonummer|счёт|счет|бик|р\/с)(?!\p{L})/giu;
+const BANK_VALUE_RE =
+  /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b|(?<!\[)\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\b|\d[\d -]{4,}\d/;
+const BANK_GAP = 60;
+function redactBank(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      let out = line;
+      // Right to left, so a redaction never shifts the offsets still to visit.
+      for (const m of [...line.matchAll(BANK_KEYWORD_RE)].reverse()) {
+        const from = m.index! + m[0].length;
+        const window = out.slice(from, from + BANK_GAP);
+        const v = window.match(BANK_VALUE_RE);
+        if (!v || v.index === undefined) continue;
+        if (/^\d/.test(v[0]) && count(v[0], /\d/g) < 6) continue;
+        const at = from + v.index;
+        out = out.slice(0, at) + REDACTED + out.slice(at + v[0].length);
+      }
+      return out;
+    })
+    .join("\n");
+}
+/** A phone number in international form: `+` then 9+ digits, spaces, dots, dashes, parens allowed. */
+const PHONE_RE = /(?<![\w+])\+\d[\d ().-]{7,18}\d(?!\d)/g;
+/** Query values that carry credentials: `?code=…&state=…`, `token=`, `sig=` and the like. */
+const URL_SECRET_PARAM_RE =
+  /([?&#](?:code|state|token|access_token|id_token|refresh_token|auth|key|api_key|apikey|signature|sig|secret|client_secret|password)=)[^&#\s]+/gi;
+
+/**
+ * Redact API-key shapes everywhere, `password=`-style assignments, bank details, phone
+ * numbers, credential query values in URLs, and (outside URLs)
  * hex runs of 41+ and random-looking base64 runs of 40+. Git SHAs (≤40 hex), UUIDs, URLs and
  * the hex value of a checksum flag (`--expect-sha256 <hash>`) survive.
  */
@@ -336,10 +375,12 @@ export function redactSecrets(text: string): string {
   t = t.replace(PREFIXED_TOKEN_RE, (m, run: string) => (mixedToken(run) ? REDACTED : m));
   t = t.replace(HEADER_VALUE_RE, (_m, head: string) => `${head}${REDACTED}`);
   t = t.replace(ASSIGN_RE, (_m, k: string, sep: string) => `${k}${sep}${REDACTED}`);
+  t = redactBank(t);
+  t = t.replace(PHONE_RE, (m) => (count(m, /\d/g) >= 9 ? REDACTED : m));
   let out = "";
   let last = 0;
   for (const m of t.matchAll(URL_RE)) {
-    out += redactRuns(t.slice(last, m.index)) + m[0];
+    out += redactRuns(t.slice(last, m.index)) + m[0].replace(URL_SECRET_PARAM_RE, `$1${REDACTED}`);
     last = m.index! + m[0].length;
   }
   return out + redactRuns(t.slice(last));

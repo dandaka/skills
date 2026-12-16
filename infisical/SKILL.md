@@ -57,6 +57,11 @@ cd <repo folder> && ~/.claude/skills/infisical/scripts/set-secret.sh NAME /<fold
 - Another project or org: prefix it with `INFISICAL_PROJECT_ID=<id>`, and if needed `INFISICAL_PROFILE=<profile>`.
 - It prints only the name, the place, and the value's length, which is enough to spot an empty or truncated paste.
 - Non-secret config (IDs, hosts) can go in a normal `infisical secrets set NAME=value` command.
+- **Always give this script, never a hand-rolled `read -rsp … && infisical secrets set …`
+  one-liner.** The user's shell is zsh, where `read -p` means "read from a coprocess", so the
+  one-liner fails with `read: -p: no coprocess` (ac-os retro 2026-12-16). The script runs
+  under bash whatever the login shell. If you truly must inline one, wrap it:
+  `bash -c 'read -rsp "NAME: " V </dev/tty; echo; …'`.
 
 Tell the user to say when it's done. Then confirm it by name only (see the listing below).
 

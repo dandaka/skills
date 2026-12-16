@@ -120,6 +120,37 @@ describe("redaction", () => {
       expect(redactSecrets(`see ${k} now`)).toBe(`see ${k} now`);
   });
 
+  test("redacts the shapes missed in the ac-os backfill (retro 2026-12-16)", () => {
+    // Fake fixtures with the real shapes: bank details, a phone number, an OAuth callback.
+    const bank = [
+      "Número de conta: 9876" + "54321098",
+      "Número de roteamento para transferências bancárias: ABCD" + "US31",
+      "SWIFT/BIC: ABCD" + "US31",
+      "BIC do intermediário: WXYZ" + "DEFX",
+      "Account number: 12 3456 7890",
+      "IBAN: PT50 0002 0123 1234 5678 9015 4",
+    ].join("\n");
+    const out = redactSecrets(bank);
+    for (const s of ["987654321098", "ABCDUS31", "WXYZDEFX", "3456 7890", "PT50 0002"]) expect(out).not.toContain(s);
+    expect(out).toContain("Número de conta: [REDACTED]");
+    expect(out).toContain("SWIFT/BIC: [REDACTED]\n");
+    expect(redactSecrets("call me at +351 912 345 678 tomorrow")).toBe("call me at [REDACTED] tomorrow");
+    expect(redactSecrets("+351912345678")).toBe("[REDACTED]");
+    const oauth = "http://localhost:8976/oauth/callback?code=cfoac_" + "SpLosmV3sMLa.C_vJ450&scope=account%3Aread&state=LklpYw9EEi85";
+    expect(redactSecrets(oauth)).toBe(
+      "http://localhost:8976/oauth/callback?code=[REDACTED]&scope=account%3Aread&state=[REDACTED]",
+    );
+    // Ordinary text around banking words, dates, versions and amounts survives.
+    for (const k of [
+      "Conta aberta 30 de junho de 2025",
+      "the account page shows 3 invoices",
+      "bump to 0.45.21 then +2 days",
+      "client price — 2.4× cost, $10,000–13,000",
+      "https://docs.google.com/document/d/1eQJLG3NipUCDc4bx6v/edit?tab=t.0#heading=h.ly1868u91ke9",
+    ])
+      expect(redactSecrets(k)).toBe(k);
+  });
+
   test("redacts password= and similar assignments", () => {
     expect(redactSecrets("db password=hunter2pass ok")).toBe("db password=[REDACTED] ok");
     expect(redactSecrets('PASSWORD: "s3cret value"')).toBe("PASSWORD: [REDACTED]");
