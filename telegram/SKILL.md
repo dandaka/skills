@@ -125,12 +125,14 @@ the Grok Bot app. She is **not** a relay into a Claude session any more (the old
 `kira-orchestrator` launchd poller is retired and uninstalled). Her manual, prompt and setup
 live in the agency repo under `agents/kira-nova/` (path in the local file).
 
-- **A server bridge owns the bot's updates**: `kira-bridge.service` on the agency server
-  long-polls the token and forwards teammates' DMs and group messages to Kira's webhook.
-  It must stay the only `getUpdates` consumer: never poll the token from a Claude session or
-  a script (a second poller gets 409 Conflict and steals her messages).
+- **A Cloudflare Worker owns the bot's updates** (since 2026-12-17): Telegram calls the
+  bridge Worker's webhook, and it forwards teammates' DMs and group messages to Kira's webhook.
+  The agency's growth bot goes through the same Worker. Never call `getUpdates`, `setWebhook`
+  or `deleteWebhook` with either token from a Claude session or a script: polling fails while
+  the webhook is set, and changing the webhook cuts the agents off. So `get-updates.ts` is not
+  for these bots.
 - **Who she answers** is set in the bridge (a team allowlist and per-group scopes), not here.
-  See the bridge's README in the growth repo (path in the local file).
+  See the bridge app's `AGENTS.md` in the agency repo (path in the local file).
 - **To ask Kira something**, the user messages her in Telegram or in the Grok Bot app. A
   Claude session does not talk to her through the bot.
 - **Sending as Kira** (below) only calls `sendMessage`, which does not touch the bridge.
