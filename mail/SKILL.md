@@ -1,206 +1,104 @@
 ---
 name: mail
-description: Manage Gmail using gog gmail command-line tool. Search emails, read messages, compose and send emails, manage labels, and perform common email operations. Use when the user needs to check their email, send messages, or work with Gmail.
-compatibility: Requires gog (install via: go install github.com/stephenafamo/gog@latest)
+description: Manage Gmail with the gog CLI. Search emails, read messages, compose, draft and send emails, manage labels, and perform common email operations. Use when the user needs to check their email, send messages, or work with Gmail.
+compatibility: Requires gog (brew install openclaw/tap/gogcli)
 metadata:
   author: dandaka
-  version: "1.0"
-allowed-tools: Bash(gog gmail*)
+  version: "2.0"
+allowed-tools: Bash(gog gmail *), Bash(gog auth status), Bash(gog auth list)
 ---
 
-# Gmail Manager
+# Gmail (gog)
 
-This skill provides Gmail management capabilities using the `gog gmail` command-line tool.
+**Rule: always use the `gog` CLI for Gmail.** Do not use a Gmail connector or a
+browser.
 
-## Prerequisites
+## Account
 
-Before using this skill, ensure gog is installed and authenticated:
+gog picks the default account itself, so no `--account` is needed. Check it with
+`gog auth status`. Pass `--account=<email>` only for another account
+(`gog auth list`). Do not rely on `$GOOGLE_ACCOUNT`: it may be unset.
 
-```bash
-go install github.com/stephenafamo/gog@latest
-gog gmail init
-```
+## User preferences
 
-The first time you run gog gmail, it will authenticate with your Google account.
+- **"Important" mail**: never use the `is:important` filter. Search for unread
+  emails, read them, and prioritize by content (customers, time-sensitive
+  requests and personal messages over newsletters and promotions).
+- **Action items**: label them `!2do`.
 
-## User Configuration
-
-- **Default account**: set via `GOOGLE_ACCOUNT` in `~/.claude/.env`
-- All gog gmail commands should use `--account $GOOGLE_ACCOUNT` flag
-- **Important emails**: When user asks for "important" mail, NEVER use `is:important` filter. Instead, search for unread emails, read their content, and intelligently prioritize based on context (e.g., customer messages, time-sensitive requests, personal communications vs newsletters/promotions)
-- **Label for action items**: Use `!2do` label to mark emails requiring action
-
-## Core Capabilities
-
-### 1. List/Search Emails
-
-To list or search emails:
+## Search and read
 
 ```bash
-# List recent emails
-gog gmail search --account $GOOGLE_ACCOUNT ""
-
-# Search for specific emails
-gog gmail search --account $GOOGLE_ACCOUNT "query"
-
-# Search with specific criteria
-gog gmail search --account $GOOGLE_ACCOUNT "is:unread"
-
-# Search inbox
-gog gmail search --account $GOOGLE_ACCOUNT "in:inbox"
+gog gmail search "in:inbox is:unread" --max 30
+gog gmail search "from:sender@example.com newer_than:14d"
+gog gmail thread get <threadId>
+gog gmail messages search "from:sender@example.com"
+gog gmail url <threadId>
 ```
 
-### 2. Read Email
+- Queries use Gmail operators (`from:`, `to:`, `subject:`, `newer_than:`).
+- `search` returns thread IDs, `messages search` returns message IDs. Both
+  return 10 results by default; use `--max` or `--all`.
+- `thread get --full` shows untruncated bodies; `--download --out-dir <dir>`
+  saves attachments.
 
-To read a specific email:
+## Send
+
+`send` sends immediately. Show the user the full text and recipients and get a
+yes first.
 
 ```bash
-# Read thread by ID (preferred - shows full content)
-gog gmail thread get --account="$GOOGLE_ACCOUNT" <threadId>
-
-# Search messages (returns message IDs)
-gog gmail messages search --account="$GOOGLE_ACCOUNT" "from:sender@example.com"
+gog gmail send --to "a@example.com" --subject "Subject" --body-file /path/to/body.txt
+gog gmail send --to "a@example.com" --cc "b@example.com" --subject "Subject" --body "Short text" --attach /abs/cv.pdf --attach /abs/cover.pdf
+gog gmail send --thread-id <threadId> --reply-all --body "Reply text"
+gog gmail send --reply-to-message-id <messageId> --reply-all --body "Reply text"
 ```
 
-### 3. Send Email
+- Replies always need `--thread-id` or `--reply-to-message-id`, so they stay in
+  the thread. `--reply-all` fills in the recipients.
+- Use `--body-file` for multi-line text. `--dry-run` prints the request without
+  sending.
 
-To send a new email:
+## Drafts
+
+Use a draft when the user wants to review or send it from Gmail. It takes the
+same recipient, body, reply and attachment flags as `send`.
 
 ```bash
-# Send email
-gog gmail send --account $GOOGLE_ACCOUNT --to "recipient@example.com" --subject "Subject" --body "Message body"
-
-# Send with attachment (--attach flag, repeatable for multiple files)
-gog gmail send --account $GOOGLE_ACCOUNT --to "recipient@example.com" --subject "Subject" --body "Message body" --attach "/path/to/file.pdf"
-
-# Send with multiple attachments
-gog gmail send --account $GOOGLE_ACCOUNT --to "recipient@example.com" --subject "Subject" --body "Message body" --attach "/path/to/cv.pdf" --attach "/path/to/cover.pdf"
-
-# Send with CC/BCC
-gog gmail send --account $GOOGLE_ACCOUNT --to "recipient@example.com" --cc "cc@example.com" --bcc "bcc@example.com" --subject "Subject" --body "Message"
-
-# Reply to an email (keeps it in the same thread)
-gog gmail send --account $GOOGLE_ACCOUNT --reply-to-message-id "<message-id>" --reply-all --body "Reply message"
-
-# Reply within a thread (uses latest message for headers)
-gog gmail send --account $GOOGLE_ACCOUNT --thread-id "<thread-id>" --reply-all --body "Reply message"
+gog gmail drafts create --to "a@example.com" --subject "Subject" --body-file /path/to/body.txt
+gog gmail drafts list
+gog gmail drafts send <draftId>
 ```
 
-**IMPORTANT**: When replying to emails, always use `--reply-to-message-id` or `--thread-id` to keep the conversation threaded. Use `--reply-all` to automatically populate recipients from the original message.
+`drafts delete` is permanent: drafts do not go to Trash.
 
-### 4. Manage Labels
-
-To manage email labels:
+## Labels, archive, trash
 
 ```bash
-# List all labels
-gog gmail labels list --account $GOOGLE_ACCOUNT
-
-# Get label details
-gog gmail labels get --account $GOOGLE_ACCOUNT <labelIdOrName>
-
-# Create a new label
-gog gmail labels create --account $GOOGLE_ACCOUNT <name>
-
-# Add/remove labels from threads (can operate on multiple threads at once)
-gog gmail labels modify --account="$GOOGLE_ACCOUNT" --add=<label1>,<label2> --remove=<label3> <threadId> ...
-
-# Mark emails as read (remove UNREAD label)
-gog gmail labels modify --account="$GOOGLE_ACCOUNT" --remove=UNREAD <threadId>
-
-# Mark emails as unread (add UNREAD label)
-gog gmail labels modify --account="$GOOGLE_ACCOUNT" --add=UNREAD <threadId>
+gog gmail labels list
+gog gmail labels create <name>
+gog gmail labels modify <threadId> ... --add '!2do' --remove UNREAD
+gog gmail archive --thread <threadId>
+gog gmail trash <messageId> ...
 ```
 
-**Note**: Use thread IDs (not message IDs) for label operations. Thread IDs are returned by `gog gmail search` commands.
+- `labels modify` takes **thread** IDs. `archive` (without `--thread`), `trash`,
+  `mark-read` and `unread` take **message** IDs.
+- Quote `'!2do'` in single quotes, or the shell may expand the `!`.
+- To remove mail, use `trash`. Do not delete permanently.
 
-**IMPORTANT - `--account` flag quirk**: When `--account` is followed by another flag (not the thread ID), use `--account="$GOOGLE_ACCOUNT"` with `=` syntax, and put threadId(s) at the end. Otherwise the parser treats the next flag as the account value.
-
-### 5. Trash/Delete Emails
-
-To trash or delete emails:
-
-```bash
-# Move to trash
-gog gmail trash <message-id>
-
-# Permanently delete
-gog gmail delete <message-id>
-```
-
-## Usage Instructions
-
-When the user requests email operations:
-
-1. **For viewing emails**: Use `gog gmail list` or `gog gmail search` to find messages
-2. **For reading emails**: Use `gog gmail read` with the message ID
-3. **For sending new emails**: Use `gog gmail send` with appropriate flags
-4. **For replying to emails**: Use `gog gmail send` with `--reply-to-message-id` or `--thread-id` and `--reply-all` to keep the conversation threaded
-5. **For managing labels**: Use `gog gmail labels` and `gog gmail label` commands
-
-## Common Patterns
-
-### Check inbox
-```bash
-gog gmail search --account $GOOGLE_ACCOUNT "in:inbox"
-```
-
-### Search for emails from a specific sender
-```bash
-gog gmail search --account $GOOGLE_ACCOUNT "from:sender@example.com"
-```
-
-### Send a quick email
-```bash
-gog gmail send --account $GOOGLE_ACCOUNT --to "recipient@example.com" --subject "Quick update" --body "Here's the update..."
-```
-
-### Reply to an email thread
-```bash
-# Get the message ID from search/list results first
-gog gmail search --account $GOOGLE_ACCOUNT "from:sender@example.com"
-
-# Reply to keep it in the same thread
-gog gmail send --account $GOOGLE_ACCOUNT --reply-to-message-id "19be12f187273072" --reply-all --body "Thanks for your email..."
-```
-
-## Error Handling
-
-If gog is not installed:
-```bash
-go install github.com/stephenafamo/gog@latest
-```
-
-If authentication fails:
-```bash
-gog gmail init
-```
-
-## Job Application Emails
-
-When applying to jobs via email (e.g. jobs@company.com):
+## Job application emails
 
 1. Read `answers.md` and `position.md` from the lead folder for context.
-2. Compose using the cover letter from `answers.md` as the email body.
-3. Attach `cv.pdf` using `--attach /path/to/cv.pdf`.
-4. **IMPORTANT: `gog gmail` has no draft mode - `send` sends immediately.** Always show the user the full email text and ask for confirmation before sending.
+2. Use the cover letter from `answers.md` as the body.
+3. Attach `cv.pdf` with `--attach /abs/path/cv.pdf`.
+4. Show the full email and get the user's yes before sending.
 5. After sending, update the sheet status to `Applied`.
 
-Example:
-```bash
-gog gmail send --account $GOOGLE_ACCOUNT \
-  --to "jobs@company.com" \
-  --subject "Product Manager - Your Name" \
-  --body "..." \
-  --attach "/path/to/leads/024-company/cv.pdf"
-```
+## Setup and errors
 
-## Tips
-
-- Use natural language queries for searching emails
-- Message IDs can be obtained from list/search results
-- Labels are case-sensitive
-- The tool supports Gmail's search operators (from:, to:, subject:, etc.)
-- **Always use `--reply-to-message-id` or `--thread-id` when replying to emails** to keep conversations properly threaded in Gmail
-- Use `--reply-all` to automatically include all original recipients (To, CC) in your reply
-- **Attachments**: use `--attach /absolute/path/to/file` flag (repeatable for multiple files)
+- Install: `brew install openclaw/tap/gogcli`
+- Add or re-authorize an account: `gog auth add <email>` (opens a browser; the
+  user signs in)
+- Diagnose auth: `gog auth doctor`
+- Flags not listed here: `gog gmail <command> --help`

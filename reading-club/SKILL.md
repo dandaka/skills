@@ -162,12 +162,11 @@ Do NOT use `source ~/.claude/.env` — vars will be empty. Do NOT pass `~` in pa
 cat > /tmp/send-digest.sh << 'EOF'
 #!/bin/sh
 gog gmail send \
-  --account "$GOOGLE_ACCOUNT" \
   --to "$KINDLE_EMAIL" \
   --subject "Reading Digest YYYY-MM-DD" \
   --body "Reading digest — N articles." \
   --attach "/absolute/path/to/reading/digest-YYYY-MM-DD.pdf"
 EOF
 chmod +x /tmp/send-digest.sh
-ni-gate run KINDLE_EMAIL GOOGLE_ACCOUNT -- sh /tmp/send-digest.sh
+ni-gate run KINDLE_EMAIL -- sh /tmp/send-digest.sh
 ```

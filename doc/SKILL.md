@@ -3,7 +3,7 @@ name: doc
 description: Create Google Docs and Google Sheets with the gog CLI for sharing with external parties (clients, partners, investors, anyone outside the team). Use whenever the user says "doc", "docs", "sheet", "sheets", "gdoc" or "gog", or asks for a document, spreadsheet or write-up that someone else will read, or to update a shared Google Doc (a checklist, a brief). Prefer this over Claude Docs, Artifacts, local .md/.docx/.xlsx files or other connectors when the result is to be shared outside.
 metadata:
   author: dandaka
-  version: "1.1"
+  version: "1.2"
 allowed-tools: Bash(gog *)
 ---
 
@@ -17,19 +17,16 @@ if the user asks for the file itself.
 
 ## Account
 
-Always pass `--account "$GOOGLE_ACCOUNT"` (set in `~/.claude/.env`). Use `-j`
+gog picks the default account itself, so no `--account` is needed. Check it with
+`gog auth status`; pass `--account <email>` only for another account. Use `-j`
 for JSON output when you need the new file's ID or URL.
-
-```bash
-source ~/.claude/.env
-```
 
 ## Google Doc
 
 Write the content as Markdown first (scratchpad), then import it in one go:
 
 ```bash
-gog docs create "Title" --file /path/to/draft.md --pageless --account "$GOOGLE_ACCOUNT" -j
+gog docs create "Title" --file /path/to/draft.md --pageless -j
 # --parent=<folderId> to put it in a folder. Strip YAML frontmatter from the .md before importing.
 ```
 
@@ -38,15 +35,15 @@ any rewrite or re-import of a doc (`gog docs write --replace`, `--markdown`) set
 because that can bring the page layout back:
 
 ```bash
-gog docs page-layout <docId> --layout=pageless --account "$GOOGLE_ACCOUNT"
+gog docs page-layout <docId> --layout=pageless
 ```
 
 Edit later:
 
 ```bash
-gog docs cat <docId> --account "$GOOGLE_ACCOUNT"              # read as text
+gog docs cat <docId>              # read as text
 gog docs write <docId> --help                                  # replace/append content (only docs nobody else edits; see below)
-gog docs find-replace <docId> "old" "new" --account "$GOOGLE_ACCOUNT"
+gog docs find-replace <docId> "old" "new"
 gog docs insert-table --rows=3 --cols=2 <docId> --at-end ...  # native table
 gog docs export <docId> --format pdf ...                       # pdf|docx|md|html|txt
 ```
@@ -59,16 +56,16 @@ or set a checkbox's ticked state, so `write --replace` (or any rewrite) unticks
 every box and drops comment anchors.
 
 ```bash
-gog docs paragraphs list <docId> -p --account "$GOOGLE_ACCOUNT"   # index, start, end, style, text
-gog docs edit <docId> "old text" "new text" --account "$GOOGLE_ACCOUNT"   # change wording in place
+gog docs paragraphs list <docId> -p   # index, start, end, style, text
+gog docs edit <docId> "old text" "new text"   # change wording in place
 # Add an item: insert plain text plus "\n" at the start of an existing item.
 # The new paragraph joins that item's list (same checkbox list) and copies its text style.
 gog docs insert <docId> --at "Start of an existing item" "Label: rest of the new item
-" --account "$GOOGLE_ACCOUNT"
-gog docs format <docId> --match "rest of the new item" --no-bold --account "$GOOGLE_ACCOUNT"   # fix inherited bold
+"
+gog docs format <docId> --match "rest of the new item" --no-bold   # fix inherited bold
 # Remove a paragraph: take its start/end from `paragraphs list`. Each delete
 # shifts later indices, so re-list before the next one (or delete bottom-up).
-gog docs delete <docId> --start <start> --end <end> --force --account "$GOOGLE_ACCOUNT"
+gog docs delete <docId> --start <start> --end <end> --force
 ```
 
 - **Don't use `insert --markdown` in a checklist.** It turned the doc's
@@ -86,12 +83,12 @@ gog docs delete <docId> --start <start> --end <end> --force --account "$GOOGLE_A
 ## Google Sheet
 
 ```bash
-gog sheets create "Title" --account "$GOOGLE_ACCOUNT" -j
-gog sheets update <sheetId> 'Sheet1!A1' 'Name' 'Amount' --account "$GOOGLE_ACCOUNT"
-gog sheets append <sheetId> 'Sheet1!A:B' 'Alice' '100' --account "$GOOGLE_ACCOUNT"
-gog sheets batch-update <sheetId> --data-json '<json>' --account "$GOOGLE_ACCOUNT"
+gog sheets create "Title" -j
+gog sheets update <sheetId> 'Sheet1!A1' 'Name' 'Amount'
+gog sheets append <sheetId> 'Sheet1!A:B' 'Alice' '100'
+gog sheets batch-update <sheetId> --data-json '<json>'
 gog sheets format <sheetId> 'Sheet1!A1:B1' --help             # bold header etc.
-gog sheets get <sheetId> 'Sheet1!A1:Z100' --account "$GOOGLE_ACCOUNT"
+gog sheets get <sheetId> 'Sheet1!A1:Z100'
 ```
 
 ## Sharing
@@ -100,8 +97,8 @@ Sharing sends access outside the account, so **ask the user who gets access and
 with what role before running it**, unless they already said so.
 
 ```bash
-gog drive share <fileId> --to=user --email=person@example.com --role=commenter --account "$GOOGLE_ACCOUNT"
-gog drive share <fileId> --to=anyone --role=reader --account "$GOOGLE_ACCOUNT"   # link sharing
+gog drive share <fileId> --to=user --email=person@example.com --role=commenter
+gog drive share <fileId> --to=anyone --role=reader   # link sharing
 # roles: reader|commenter|writer; add --notify to send the Drive invitation email
 ```
 

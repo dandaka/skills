@@ -14,9 +14,6 @@ Custom skills for [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 ```bash
 # ~/.claude/.env
 
-# Google (for calendar, doc, mail skills)
-GOOGLE_ACCOUNT=you@gmail.com
-
 # Telegram (for telegram skill)
 TELEGRAM_BOT_TOKEN=...
 TELEGRAM_CHANNEL_ID=...
@@ -32,6 +29,10 @@ JOB_SHEET_ID=...
 # Google Drive (for blog-sync-video-src skill)
 GDRIVE_BLOG_FOLDER_ID=...
 ```
+
+## Google access
+
+`calendar`, `doc`, `mail` and `reading-club` use the [`gog` CLI](https://github.com/openclaw/gogcli), not connectors. Install it with `brew install openclaw/tap/gogcli`, then run `gog auth add <email>`. gog picks the default account itself (`gog auth status`), so no env var is needed.
 
 ## Skills
 
