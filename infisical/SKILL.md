@@ -11,6 +11,16 @@ environment, folder. Read `~/.claude/infisical.local.md` first: it maps each rep
 personal tool to those four (format in `LOCAL.example.md`). If it's missing, build it from the steps
 in "Mapping a machine" below.
 
+**When the user asks for a command to read a value, give exactly this and nothing else:**
+
+```bash
+infisical secrets get NAME --projectId <id> --env prod --path /<folder> --plain --silent; echo
+```
+
+Never `| pbcopy` or any clipboard tool (we're often on SSH or another Mac, and the user copies
+from the screen), and never drop the `; echo` (without it zsh adds a `%` that gets copied into
+the token). Details: "Handing a secret to the user" below.
+
 ## How it's laid out
 
 - **One shared project, a folder per repo.** Most repos share a single project. Each repo gets
@@ -83,7 +93,8 @@ Tell the user to say when it's done. Then confirm it by name only (see the listi
 
 ## Handing a secret to the user (to paste somewhere else)
 
-We often work on a remote machine over SSH, where `pbcopy` and other clipboard tools don't work.
+We often work on a remote machine over SSH, or the app that needs the value is on another Mac, so
+`pbcopy` and other clipboard tools don't help: never suggest them.
 When the user must paste a value into another app or another agent's secret store, first try to skip
 the paste: pipe the value straight into whatever stores it, for example
 `infisical secrets get NAME … --plain --silent | ssh host 'umask 077; cat > ~/.config/x/token'`.
