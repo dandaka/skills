@@ -6,6 +6,8 @@
 #
 # Usage: set-secret.sh NAME [PATH=/] [ENV=dev]
 # Run from the project folder, so the CLI picks up its .infisical.json / .infisical.yaml.
+# No such file? Set INFISICAL_PROJECT_ID (and INFISICAL_PROFILE for another org): they are
+# passed on as --projectId / --profile. Without either, the script refuses to guess.
 set -euo pipefail
 
 name="${1:?usage: set-secret.sh NAME [PATH] [ENV]}"
@@ -17,6 +19,14 @@ if [[ ! "$name" =~ ^[A-Z][A-Z0-9_]*$ ]]; then
   exit 1
 fi
 
+extra=()
+[[ -n "${INFISICAL_PROJECT_ID:-}" ]] && extra+=(--projectId="$INFISICAL_PROJECT_ID")
+[[ -n "${INFISICAL_PROFILE:-}" ]] && extra+=(--profile="$INFISICAL_PROFILE")
+if [[ ${#extra[@]} -eq 0 && ! -f .infisical.json && ! -f .infisical.yaml ]]; then
+  echo "No .infisical.json here and INFISICAL_PROJECT_ID is not set: refusing to guess the project." >&2
+  exit 1
+fi
+
 read -rsp "Value for $name (input hidden, Enter to save): " value </dev/tty
 echo >&2
 if [[ -z "$value" ]]; then
@@ -24,8 +34,8 @@ if [[ -z "$value" ]]; then
   exit 1
 fi
 
-infisical secrets set "$name"=@<(printf '%s' "$value") --env="$env" --path="$path" --silent >/dev/null
+infisical secrets set "$name"=@<(printf '%s' "$value") --env="$env" --path="$path" "${extra[@]}" --silent >/dev/null
 unset value
 
-len=$(infisical secrets get "$name" --env="$env" --path="$path" --plain --silent | tr -d '\n' | wc -c | tr -d ' ')
-echo "Stored $name in Infisical (env $env, path $path), $len characters." >&2
+len=$(infisical secrets get "$name" --env="$env" --path="$path" "${extra[@]}" --plain --silent | tr -d '\n' | wc -c | tr -d ' ')
+echo "Stored $name in Infisical (${INFISICAL_PROJECT_ID:-project from .infisical.json}, env $env, path $path), $len characters." >&2
