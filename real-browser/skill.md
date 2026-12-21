@@ -1,6 +1,6 @@
 ---
 name: real-browser
-description: Attach agent-browser to a real, human-owned Chrome (persistent logins, one profile per CDP port) instead of launching a Playwright-controlled browser. Use for sites that detect automation, for QA against a logged-in app, or when several agents must share one browser without fighting over tabs.
+description: Attach agent-browser to a real, human-owned Chrome (persistent logins, one profile per CDP port) instead of launching a Playwright-controlled browser. Use for sites that detect automation, for QA against a logged-in app, or when several agents must share one browser without fighting over tabs. When the target Chrome is on another machine and needs a login, the user logs in on their own machine and push-login.ts copies the cookies over; never ask them to remote-desktop in.
 allowed-tools: Bash(agent-browser:*), Bash(curl:*), Bash(sleep:*)
 ---
 
@@ -139,11 +139,57 @@ submitted) and retry from the failed step, not from the start.
 
 ## Persistent logins
 
-Logins live in the Chrome profile directory, not in agent-browser. To add a
-login: open the site in a pinned session, tell the user which window and tab,
-and let them log in by hand. It persists across Chrome restarts. Do not use
-`--profile`, `--restore` or `--state` against a human-owned Chrome; those are
-for browsers agent-browser launches itself.
+Logins live in the Chrome profile directory, not in agent-browser, and
+persist across Chrome restarts. Do not use `--profile`, `--restore` or
+`--state` against a human-owned Chrome; those are for browsers agent-browser
+launches itself.
+
+When a site needs a login, pick the flow by where the target Chrome runs:
+
+- **Target Chrome is on another machine** (a Mac Mini, a dev server):
+  **do not ask the user to log in there** or to open remote desktop / screen
+  sharing. Ask them to log in to the site in their own Chrome, on the machine
+  in front of them, and tell you when done. Then push the cookies across with
+  `push-login.ts` (next section) and verify on the target. Fall back to
+  logging in on the target only for the cases that section says it cannot
+  carry.
+- **Target Chrome is on this machine**: open the site in a pinned session,
+  tell the user which window and tab, and let them log in by hand.
+
+## Copy a login from another machine
+
+The user logs in on the machine in front of them, and the agent pushes that
+site's cookies to the target Chrome, with no remote desktop.
+`push-login.ts` (next to this file) reads the cookies from the
+local Chrome (macOS only: it decrypts with the Keychain key "Chrome Safe
+Storage"), opens an SSH tunnel to the other machine and loads them with CDP
+`Storage.setCookies`.
+
+```bash
+bun ~/.claude/skills/real-browser/push-login.ts github.com --host <ssh-host> --port 9223 --dry-run
+bun ~/.claude/skills/real-browser/push-login.ts github.com --host <ssh-host> --port 9223
+```
+
+Take `--host` and the allowed ports from the "Push logins" section of the
+local config. Flags: `--browser chrome|beta` and `--profile <dir>` pick the
+source profile on this machine. Each site name covers its subdomains.
+
+Rules:
+
+- Push only the sites the user named, and only into a port the local config
+  lets agents use. A personal or scraper-only profile needs the user's yes
+  for that push.
+- Dry-run first and show the user which hosts will be pushed.
+- The first run makes macOS ask to let `security` read the Keychain item.
+  The user clicks Allow; never try to get around that dialog.
+- Chrome writes a new login to disk about 30 s after it happens. If the dry
+  run finds nothing, wait and retry before asking the user to log in again.
+- Verify on the target by opening a logged-in-only page in a pinned session.
+
+It does not carry Google accounts (sessions bound to the device), sites that
+keep their token in localStorage or IndexedDB, or partitioned cookies. For
+those, fall back to logging in by hand on the target. Both machines then
+share one session; a site that rotates tokens may log one of them out.
 
 ## Launching a profile that is down
 

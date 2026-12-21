@@ -1,6 +1,6 @@
 {
   "name": "real-browser",
-  "description": "Attach agent-browser to a real, human-owned Chrome (persistent logins, one profile per CDP port, --pin-tab per session) instead of launching a Playwright-controlled browser. Use for sites that detect automation, QA against a logged-in app, or parallel agents sharing one browser.",
-  "version": "2.0.0",
+  "description": "Attach agent-browser to a real, human-owned Chrome (persistent logins, one profile per CDP port, --pin-tab per session) instead of launching a Playwright-controlled browser. Use for sites that detect automation, QA against a logged-in app, or parallel agents sharing one browser. When the target Chrome is on another machine and a site needs a login, the user logs in on their own machine and push-login.ts copies the cookies across: never ask them to remote-desktop in to log in.",
+  "version": "2.1.0",
   "userInvocable": true
 }

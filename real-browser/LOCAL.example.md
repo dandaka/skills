@@ -29,3 +29,11 @@ which of your logged-in browsers agents may touch.
 ```bash
 launchctl kickstart -k "gui/$(id -u)/<label>"
 ```
+
+## Push logins (push-login.ts)
+
+Fill this in on the machine you log in on, not on the target.
+
+- Target host (as `ssh` knows it): `<ssh-host>`
+- Ports there that may receive logins: 9223 (default). 9222 only with the user's yes. Never 9225.
+- Source on this machine: `--browser chrome --profile Default`
