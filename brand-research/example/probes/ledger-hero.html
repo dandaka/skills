@@ -1,0 +1,56 @@
+<!--
+  A bespoke probe. It renders inside a shadow root: these styles cannot leak out, the page's cannot get in.
+  Available custom properties: --paper --ink --accent --support --on-accent --display --text --mono --dw --dcase.
+  Size everything in cqw / cqh (shares of the probe frame) so it scales from phone to desktop.
+  The narrow layout at the end pairs with `ratioNarrow` in content.ts.
+-->
+<style>
+  .hero { display: grid; grid-template-columns: 1fr 1fr; height: 100%; }
+  .say { padding: 4cqw; display: flex; flex-direction: column; justify-content: space-between; }
+  .wm { font-size: 3cqw; }
+  h1 { font-size: 7.6cqw; }
+  .say p { max-width: 22em; margin: 2.4cqw 0 3cqw; }
+  .log { background: var(--support); padding: 4cqw 4cqw 0; display: flex; }
+  .page { background: var(--paper); flex: 1; padding: 3cqw; box-shadow: 0 1cqw 3cqw rgb(0 0 0 / 0.14); }
+  .page h2 { display: flex; justify-content: space-between; border-bottom: 0.3cqw solid var(--ink); padding-bottom: 1.2cqw; }
+  .row { display: grid; grid-template-columns: 6cqw 7cqw 1fr; gap: 1.5cqw; padding: 1.25cqw 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); font-size: 1.8cqw; align-items: baseline; }
+  .row b { font-family: var(--display); font-weight: var(--dw); font-size: 2.6cqw; }
+  .row.now { color: var(--accent); }
+  .row.now span:last-child::after { content: ''; display: inline-block; width: 1.1cqw; height: 1.1cqw; border-radius: 50%; background: var(--accent); margin-left: 1cqw; }
+  @container (max-width: 480px) {
+    .hero { grid-template-columns: 1fr; grid-template-rows: auto 1fr; font-size: 4.2cqw; }
+    .say { padding: 6cqw; gap: 5cqw; }
+    .wm { font-size: 6cqw; }
+    h1 { font-size: 12.5cqw; }
+    .say p { margin: 3cqw 0 5cqw; }
+    .btn { font-size: 4.2cqw; padding: 3cqw 5cqw; }
+    .log { padding: 6cqw 6cqw 0; }
+    .page { padding: 5cqw; }
+    .page h2 { font-size: 3.2cqw; }
+    .row { grid-template-columns: 13cqw 14cqw 1fr; font-size: 3.8cqw; padding: 2cqw 0; }
+    .row .mono { font-size: 3.2cqw; }
+    .row b { font-size: 5.4cqw; }
+    .row:nth-child(n + 6) { display: none; }
+  }
+</style>
+<div class="hero">
+  <div class="say">
+    <b class="wm display">Tendril</b>
+    <div>
+      <h1 class="display">It kept a log while you slept.</h1>
+      <p>A climate controller for small greenhouses that writes down every decision: the hour, the reading, what it did.</p>
+      <span class="btn">Read last night</span>
+    </div>
+  </div>
+  <div class="log">
+    <div class="page">
+      <h2 class="mono"><span>Tunnel 2</span><span>12 Jan</span></h2>
+      <div class="row"><span class="mono">22:40</span><b>8.1°</b><span>Vents closed</span></div>
+      <div class="row"><span class="mono">01:05</span><b>5.2°</b><span>Shade screen drawn</span></div>
+      <div class="row now"><span class="mono">02:14</span><b>3.5°</b><span>Heat on, 48 min</span></div>
+      <div class="row"><span class="mono">03:02</span><b>6.0°</b><span>Holding</span></div>
+      <div class="row"><span class="mono">06:10</span><b>7.4°</b><span>Vents 20%</span></div>
+      <div class="row"><span class="mono">07:30</span><b>11.9°</b><span>Shade screen open</span></div>
+    </div>
+  </div>
+</div>

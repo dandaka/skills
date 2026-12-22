@@ -1,0 +1,170 @@
+{
+  "id": "mossbank",
+  "name": "Mossbank",
+  "url": "http://localhost:61203/mossbank/",
+  "capturedAt": "2026-12-22T19:15:40.907Z",
+  "status": "ok",
+  "problems": [],
+  "files": {
+    "first": "first.webp",
+    "screen-2": "screen-2.webp",
+    "screen-3": "screen-3.webp",
+    "full": "full.webp",
+    "headline": "headline.webp",
+    "logo": "logo.svg"
+  },
+  "seconds": 8.7,
+  "finalUrl": "http://localhost:61203/mossbank/",
+  "pageHeight": 2269,
+  "palette": [
+    {
+      "hex": "#0F3D2E",
+      "share": 0.695,
+      "hue": "green"
+    },
+    {
+      "hex": "#619E4A",
+      "share": 0.101,
+      "hue": "green"
+    },
+    {
+      "hex": "#326645",
+      "share": 0.056,
+      "hue": "green"
+    },
+    {
+      "hex": "#598E3D",
+      "share": 0.052,
+      "hue": "green"
+    },
+    {
+      "hex": "#97D34B",
+      "share": 0.041,
+      "hue": "green"
+    },
+    {
+      "hex": "#8BC74A",
+      "share": 0.038,
+      "hue": "green"
+    },
+    {
+      "hex": "#B3C2B8",
+      "share": 0.011,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#002617",
+      "share": 0.005,
+      "hue": "neutral"
+    }
+  ],
+  "page": {
+    "colors": {
+      "background": "#0F3D2E",
+      "text": "#F2F5EC",
+      "variables": []
+    },
+    "ctas": [
+      {
+        "area": 4728,
+        "background": "#B7F34D",
+        "color": "#0F3D2E",
+        "radius": "8px",
+        "text": "Start free trial",
+        "top": 24
+      }
+    ],
+    "description": "Climate control that learns your crop and saves a fifth of your heating bill.",
+    "fonts": {
+      "body": {
+        "color": "#F2F5EC",
+        "family": "Helvetica Neue",
+        "size": 21,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "normal",
+        "transform": "none",
+        "weight": "400"
+      },
+      "h2": {
+        "color": "#F2F5EC",
+        "family": "Georgia",
+        "size": 52,
+        "stack": "Georgia, serif",
+        "style": "normal",
+        "tracking": "-1.3px",
+        "transform": "none",
+        "weight": "400"
+      },
+      "loaded": [],
+      "heading": {
+        "color": "#F2F5EC",
+        "family": "Georgia",
+        "size": 76,
+        "stack": "Georgia, serif",
+        "style": "normal",
+        "tracking": "-2.28px",
+        "transform": "none",
+        "weight": "400"
+      }
+    },
+    "h1": [
+      "Grow more with less guesswork"
+    ],
+    "headings": [
+      "Learns your crop, and the rest of the season",
+      "Learns your crop",
+      "Saves energy",
+      "Smart from day one",
+      "Ready when the weather turns"
+    ],
+    "lang": "en",
+    "logo": {
+      "height": 28,
+      "kind": "svg",
+      "on": "#0F3D2E",
+      "svg": "(saved as logo.svg)",
+      "width": 144
+    },
+    "ogDescription": "",
+    "ogImage": "",
+    "ogTitle": "",
+    "social": [],
+    "themeColor": "",
+    "title": "Mossbank: Grow more with less guesswork",
+    "url": "http://localhost:61203/mossbank/",
+    "hero": {
+      "text": "Grow more with less guesswork",
+      "tag": "h1",
+      "font": {
+        "color": "#F2F5EC",
+        "family": "Georgia",
+        "size": 76,
+        "stack": "Georgia, serif",
+        "style": "normal",
+        "tracking": "-2.28px",
+        "transform": "none",
+        "weight": "400"
+      },
+      "rect": {
+        "x": 28,
+        "y": 282,
+        "width": 700,
+        "height": 194
+      }
+    },
+    "sub": {
+      "text": "Climate control that learns your crop and saves a fifth of your heating bill.",
+      "font": {
+        "color": "#F2F5EC",
+        "family": "Helvetica Neue",
+        "size": 21,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "normal",
+        "transform": "none",
+        "weight": "400"
+      }
+    }
+  }
+}

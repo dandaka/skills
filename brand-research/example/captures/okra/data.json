@@ -1,0 +1,165 @@
+{
+  "id": "okra",
+  "name": "Okra & Co",
+  "url": "http://localhost:61203/okra/",
+  "capturedAt": "2026-12-22T19:15:54.991Z",
+  "status": "ok",
+  "problems": [],
+  "files": {
+    "first": "first.webp",
+    "screen-2": "screen-2.webp",
+    "screen-3": "screen-3.webp",
+    "full": "full.webp",
+    "headline": "headline.webp",
+    "logo": "logo.svg"
+  },
+  "seconds": 13.7,
+  "finalUrl": "http://localhost:61203/okra/",
+  "pageHeight": 2269,
+  "palette": [
+    {
+      "hex": "#E9E2D0",
+      "share": 0.698,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#A98F70",
+      "share": 0.099,
+      "hue": "orange"
+    },
+    {
+      "hex": "#C1B095",
+      "share": 0.079,
+      "hue": "orange"
+    },
+    {
+      "hex": "#947252",
+      "share": 0.068,
+      "hue": "orange"
+    },
+    {
+      "hex": "#845B3B",
+      "share": 0.025,
+      "hue": "orange"
+    },
+    {
+      "hex": "#E5DECC",
+      "share": 0.02,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#6B4E36",
+      "share": 0.011,
+      "hue": "orange"
+    }
+  ],
+  "page": {
+    "colors": {
+      "background": "#E9E2D0",
+      "text": "#2C2A22",
+      "variables": []
+    },
+    "ctas": [
+      {
+        "area": 6177,
+        "background": "#7A4E2D",
+        "color": "#FFFFFF",
+        "radius": "8px",
+        "text": "Open the catalogue",
+        "top": 24
+      }
+    ],
+    "description": "Heritage vegetable seed, saved by forty family farms.",
+    "fonts": {
+      "body": {
+        "color": "#2C2A22",
+        "family": "Georgia",
+        "size": 16,
+        "stack": "Georgia, serif",
+        "style": "normal",
+        "tracking": "normal",
+        "transform": "none",
+        "weight": "400"
+      },
+      "h2": {
+        "color": "#2C2A22",
+        "family": "Georgia",
+        "size": 52,
+        "stack": "Georgia, serif",
+        "style": "normal",
+        "tracking": "-1.3px",
+        "transform": "none",
+        "weight": "400"
+      },
+      "loaded": [],
+      "heading": {
+        "color": "#2C2A22",
+        "family": "Georgia",
+        "size": 76,
+        "stack": "Georgia, serif",
+        "style": "normal",
+        "tracking": "-2.28px",
+        "transform": "none",
+        "weight": "400"
+      }
+    },
+    "h1": [
+      "Seeds with a story"
+    ],
+    "headings": [
+      "Saved by hand, and the rest of the season",
+      "Saved by hand",
+      "Grown out yearly",
+      "Letters included",
+      "Ready when the weather turns"
+    ],
+    "lang": "en",
+    "logo": {
+      "height": 28,
+      "kind": "svg",
+      "on": "#E9E2D0",
+      "svg": "(saved as logo.svg)",
+      "width": 157
+    },
+    "ogDescription": "",
+    "ogImage": "",
+    "ogTitle": "",
+    "social": [],
+    "themeColor": "",
+    "title": "Okra & Co: Seeds with a story",
+    "url": "http://localhost:61203/okra/",
+    "hero": {
+      "text": "Seeds with a story",
+      "tag": "h1",
+      "font": {
+        "color": "#2C2A22",
+        "family": "Georgia",
+        "size": 76,
+        "stack": "Georgia, serif",
+        "style": "normal",
+        "tracking": "-2.28px",
+        "transform": "none",
+        "weight": "400"
+      },
+      "rect": {
+        "x": 28,
+        "y": 336,
+        "width": 619,
+        "height": 116
+      }
+    },
+    "sub": {
+      "text": "Heritage vegetable seed, saved by forty family farms.",
+      "font": {
+        "color": "#2C2A22",
+        "family": "Helvetica Neue",
+        "size": 21,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "normal",
+        "transform": "none",
+        "weight": "400"
+      }
+    }
+  }
+}

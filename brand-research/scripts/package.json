@@ -1,0 +1,20 @@
+{
+  "name": "brand-research",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "new": "bun new.ts",
+    "capture": "bun capture.ts",
+    "sheet": "bun contact-sheet.ts",
+    "validate": "bun validate.ts",
+    "build": "bun build.ts",
+    "review": "bun review.ts",
+    "test": "bun test",
+    "check": "tsc --noEmit && biome check ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.0.0",
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}

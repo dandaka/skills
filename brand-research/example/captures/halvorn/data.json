@@ -1,0 +1,166 @@
+{
+  "id": "halvorn",
+  "name": "Halvorn",
+  "url": "http://localhost:61203/halvorn/",
+  "capturedAt": "2026-12-22T19:15:40.906Z",
+  "status": "ok",
+  "problems": [],
+  "files": {
+    "first": "first.webp",
+    "screen-2": "screen-2.webp",
+    "screen-3": "screen-3.webp",
+    "full": "full.webp",
+    "headline": "headline.webp",
+    "logo": "logo.svg"
+  },
+  "seconds": 14.1,
+  "finalUrl": "http://localhost:61203/halvorn/",
+  "pageHeight": 2334,
+  "cookies": "accepted: Accept all",
+  "palette": [
+    {
+      "hex": "#F4F7F2",
+      "share": 0.713,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#CFE7D6",
+      "share": 0.176,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#219D5B",
+      "share": 0.054,
+      "hue": "green"
+    },
+    {
+      "hex": "#C9D7CC",
+      "share": 0.019,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#223D2D",
+      "share": 0.016,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#A5B7AB",
+      "share": 0.012,
+      "hue": "neutral"
+    },
+    {
+      "hex": "#6EAD8A",
+      "share": 0.011,
+      "hue": "green"
+    }
+  ],
+  "page": {
+    "colors": {
+      "background": "#F4F7F2",
+      "text": "#10301F",
+      "variables": []
+    },
+    "ctas": [
+      {
+        "area": 4612,
+        "background": "#1E9E5A",
+        "color": "#FFFFFF",
+        "radius": "8px",
+        "text": "Book a demo",
+        "top": 24
+      }
+    ],
+    "description": "One controller for heat, vents and light. Works with the sensors you already have.",
+    "fonts": {
+      "body": {
+        "color": "#10301F",
+        "family": "Helvetica Neue",
+        "size": 21,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "normal",
+        "transform": "none",
+        "weight": "400"
+      },
+      "h2": {
+        "color": "#10301F",
+        "family": "Helvetica Neue",
+        "size": 52,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "-1.3px",
+        "transform": "none",
+        "weight": "700"
+      },
+      "loaded": [],
+      "heading": {
+        "color": "#10301F",
+        "family": "Helvetica Neue",
+        "size": 76,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "-2.28px",
+        "transform": "none",
+        "weight": "700"
+      }
+    },
+    "h1": [
+      "Smart climate for every greenhouse"
+    ],
+    "headings": [
+      "All-in-one platform, and the rest of the season",
+      "All-in-one platform",
+      "Smart alerts",
+      "Trusted by 900 growers",
+      "Ready when the weather turns"
+    ],
+    "lang": "en",
+    "logo": {
+      "height": 28,
+      "kind": "svg",
+      "on": "#F4F7F2",
+      "svg": "(saved as logo.svg)",
+      "width": 131
+    },
+    "ogDescription": "",
+    "ogImage": "",
+    "ogTitle": "",
+    "social": [],
+    "themeColor": "",
+    "title": "Halvorn: Smart climate for every greenhouse",
+    "url": "http://localhost:61203/halvorn/",
+    "hero": {
+      "text": "Smart climate for every greenhouse",
+      "tag": "h1",
+      "font": {
+        "color": "#10301F",
+        "family": "Helvetica Neue",
+        "size": 76,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "-2.28px",
+        "transform": "none",
+        "weight": "700"
+      },
+      "rect": {
+        "x": 28,
+        "y": 280,
+        "width": 665,
+        "height": 197
+      }
+    },
+    "sub": {
+      "text": "One controller for heat, vents and light. Works with the sensors you already have.",
+      "font": {
+        "color": "#10301F",
+        "family": "Helvetica Neue",
+        "size": 21,
+        "stack": "\"Helvetica Neue\", Arial, sans-serif",
+        "style": "normal",
+        "tracking": "normal",
+        "transform": "none",
+        "weight": "400"
+      }
+    }
+  }
+}
