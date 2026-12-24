@@ -12,8 +12,9 @@ import { join } from "node:path";
 const LOCAL_TUNNEL_PORT = 19300 + Math.floor(Math.random() * 600);
 
 const BROWSERS = {
-  chrome: { dir: "Google/Chrome", keychain: "Chrome Safe Storage" },
-  beta: { dir: "Google/Chrome Beta", keychain: "Chrome Beta Safe Storage" },
+  chrome: { dir: "Google/Chrome", keychains: ["Chrome Safe Storage"] },
+  // Seen on macOS: Beta keeps its key under the name of the stable Chrome.
+  beta: { dir: "Google/Chrome Beta", keychains: ["Chrome Beta Safe Storage", "Chrome Safe Storage"] },
 } as const;
 
 type Args = { domains: string[]; host: string; port: number; browser: keyof typeof BROWSERS; profile: string; dryRun: boolean };
@@ -36,9 +37,12 @@ function parseArgs(argv: string[]): Args {
   return a;
 }
 
-function keychainPassword(service: string): string {
+/** The first of these items that exists. Without -w nothing is read, so macOS asks once at most. */
+function keychainPassword(services: readonly string[]): string {
+  const service = services.find((name) => Bun.spawnSync(["security", "find-generic-password", "-s", name]).exitCode === 0);
+  if (!service) throw new Error(`no "${services.join('" or "')}" in the Keychain`);
   const r = Bun.spawnSync(["security", "find-generic-password", "-w", "-s", service]);
-  if (r.exitCode !== 0) throw new Error(`could not read "${service}" from Keychain (denied or missing)`);
+  if (r.exitCode !== 0) throw new Error(`could not read "${service}" from Keychain (denied)`);
   return r.stdout.toString().trim();
 }
 
@@ -50,8 +54,10 @@ type Row = {
 
 function readCookies(a: Args) {
   const b = BROWSERS[a.browser];
-  const src = join(homedir(), "Library/Application Support", b.dir, a.profile, "Cookies");
-  if (!existsSync(src)) throw new Error(`no cookie DB at ${src}`);
+  const folder = join(homedir(), "Library/Application Support", b.dir, a.profile);
+  // Newer Chrome keeps it in Network/.
+  const src = [join(folder, "Network/Cookies"), join(folder, "Cookies")].find((path) => existsSync(path));
+  if (!src) throw new Error(`no cookie DB in ${folder}`);
   const tmp = mkdtempSync(join(tmpdir(), "push-login-"));
   try {
     const copy = join(tmp, "Cookies");
@@ -68,7 +74,7 @@ function readCookies(a: Args) {
     });
     if (!matches.length) return { cookies: [], skipped: 0 };
 
-    const key = pbkdf2Sync(keychainPassword(b.keychain), "saltysalt", 1003, 16, "sha1");
+    const key = pbkdf2Sync(keychainPassword(b.keychains), "saltysalt", 1003, 16, "sha1");
     const iv = Buffer.alloc(16, " ");
     let skipped = 0;
     const cookies: Record<string, unknown>[] = [];
