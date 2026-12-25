@@ -135,6 +135,28 @@ describe("append", () => {
     expect(got.map((x) => x.id)).toEqual([idFromPromptId(pid), idFromPromptId(pid, 1), idFromPromptId(pid, 2)]);
   });
 
+  test("a long prompt repeated in the same session (a scheduled round) is logged once a day; short repeats stay", () => {
+    const r = makeRepo("rounds", "---\nintent: on\n---\n");
+    const opts = { env: baseEnv(), now: NOW };
+    const round = `15-minute watch: ${"check the open issues. ".repeat(20)}`;
+    const send = (n: number, prompt: string, session = SESSION, now = NOW) =>
+      runHook(input({ cwd: r, prompt, session_id: session, prompt_id: `f0000000-0000-4000-8000-0000000001${n}` }), { ...opts, now }).status;
+    expect(send(10, round)).toBe("written");
+    expect(send(11, round)).toBe("skip:repeated");
+    expect(send(12, round, "99999999-2222-4333-8444-555555555555")).toBe("written");
+    expect(send(13, round, SESSION, new Date(2026, 11, 9, 0, 5, 0))).toBe("written");
+    expect(send(14, "push")).toBe("written");
+    expect(send(15, "push")).toBe("written");
+    expect(send(16, "x".repeat(299))).toBe("written");
+    expect(send(17, "x".repeat(299))).toBe("written");
+  });
+
+  test("messages from other sessions and app notices are skipped", () => {
+    const r = makeRepo("untyped", "---\nintent: on\n---\n");
+    for (const prompt of ['<cross-session-message from="x">\nhi\n</cross-session-message>', "[Cross-session idle notice] x is idle"])
+      expect(runHook(input({ cwd: r, prompt }), { env: baseEnv(), now: NOW }).status).toBe("skip:injected");
+  });
+
   test("missing prompt_id falls back to a content hash, distinct per occurrence", () => {
     const tr = join(tmp, "tr.jsonl");
     const line = (uuid: string) =>

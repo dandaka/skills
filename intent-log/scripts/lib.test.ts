@@ -36,6 +36,15 @@ import {
 } from "./lib.ts";
 
 const FIX = join(import.meta.dir, "fixtures");
+/** Prompts that reach the session as if typed, but were written by the app or another session. */
+const UNTYPED = [
+  '<cross-session-message from="uds:/tmp/a.sock" from-name="Other">\nPlease rerun the check.\n</cross-session-message>',
+  'Another Claude session sent a message:\n<cross-session-message from="x">\nhi\n</cross-session-message>',
+  '[Cross-session idle notice] "Other", which you asked to be notified about, is idle now.',
+  "Claude Code was restarted on the remote host while you were working. Commands that you started may still be running.",
+  "Background (from the session that started this one):\nWe are splitting two tools.",
+  "Task (from the session that started this one):\nBackground (from the session that started this one):\nWe are splitting.",
+];
 const readJsonl = (f: string) =>
   readFileSync(join(FIX, f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 
@@ -400,6 +409,17 @@ describe("transcript filter (noise fixture: only what the user typed)", () => {
     expect(kept((t) => t.includes("<agent-message"))).toEqual([null, null]);
     for (const l of lines.filter((l) => textOf(l).includes("<agent-message"))) expect(cleanPrompt(textOf(l))).toBeNull();
     expect(isInjectedPrompt("why did the <agent-message> block get logged?")).toBe(false);
+  });
+
+  test("3b. messages from other sessions, app notices and parent-session briefs are dropped", () => {
+    for (const t of UNTYPED) expect(cleanPrompt(t)).toBeNull();
+    for (const t of [
+      "why was the <cross-session-message> block logged?",
+      "I got a [Cross-session idle notice] again, turn it off",
+      "it says Claude Code was restarted on the remote host while you were working. what now?",
+      "add Background (from the session that started this one): to the brief",
+    ])
+      expect(cleanPrompt(t)).toBe(t);
   });
 
   test("4. the desktop app's canned commit prompt is dropped, only on an exact match", () => {

@@ -143,6 +143,27 @@ describe("export: filtering and IDs", () => {
     expect(got[0]!.id).not.toBe(got[1]!.id);
   });
 
+  test("a long prompt repeated in one session is exported once a day; other sessions and short repeats stay", async () => {
+    const root = makeRepo("rounds");
+    const round = `15-minute watch: ${"check the open issues. ".repeat(20)}`;
+    transcript("-rounds", "a.jsonl", [
+      turn({ text: round, cwd: root, ts: "2026-11-20T10:00:00.000Z", promptId: "r1" }),
+      turn({ text: "push", cwd: root, ts: "2026-11-20T10:05:00.000Z" }),
+      turn({ text: round, cwd: root, ts: "2026-11-20T10:15:00.000Z", promptId: "r2" }),
+      turn({ text: "push", cwd: root, ts: "2026-11-20T10:20:00.000Z" }),
+      turn({ text: "[Cross-session idle notice] x is idle", cwd: root, ts: "2026-11-20T10:25:00.000Z" }),
+      turn({ text: round, cwd: root, ts: "2026-11-21T10:00:00.000Z", promptId: "r3" }),
+      turn({ text: round, cwd: root, ts: "2026-11-20T10:30:00.000Z", promptId: "r4", sessionId: "sess-0002" }),
+    ]);
+    const r = await runExport({ projectsDir, project: root, config, host: HOST });
+    expect(r.projects[0]!.written).toBe(5);
+    const day = parseEntries(readFileSync(dayFilePath(root, "log/intent", DAY, HOST), "utf8"));
+    expect(day.map((e) => e.id).filter((id) => ["r1", "r2", "r4"].some((p) => idFromPromptId(p) === id))).toEqual([
+      idFromPromptId("r1"),
+      idFromPromptId("r4"),
+    ]);
+  });
+
   test("resumed-session copies of a line yield one entry", async () => {
     const repo = makeRepo("demo");
     const lines = fixtureLines("transcript-new.jsonl", repo);

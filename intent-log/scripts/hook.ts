@@ -25,6 +25,7 @@ import {
   readBranch,
   readConfig,
   readContextMeta,
+  repeatKey,
   shortHostname,
 } from "./lib.ts";
 
@@ -37,7 +38,8 @@ export type HookStatus =
   | "skip:unmapped"
   | "skip:not-opted-in"
   | "skip:injected"
-  | "skip:duplicate";
+  | "skip:duplicate"
+  | "skip:repeated";
 
 export interface HookResult {
   status: HookStatus;
@@ -138,11 +140,12 @@ export function runHook(input: unknown, opts: HookOpts = {}): HookResult {
   const now = opts.now ?? new Date();
   const branch = m.via === "fallback" ? null : readBranch(m.gitDir);
   const file = dayFilePath(m.root, meta.logDir, now, shortHostname(cfg.host || env.INTENT_HOST || undefined));
+  const repeat = repeatKey(sessionId, text);
+  const prior = (promptId || repeat) && existsSync(file) ? parseEntries(readFileSync(file, "utf8")) : [];
   if (promptId) {
     // A message sent while the agent is still working shares its turn's prompt_id (observed).
     // Give it the next part ID, in arrival order, which is how the export numbers them too.
     // Same ID and same text means the hook fired twice for one prompt: log it once.
-    const prior = existsSync(file) ? parseEntries(readFileSync(file, "utf8")) : [];
     for (let part = 0; ; ) {
       const hit = prior.find((e) => e.id === id);
       if (!hit) break;
@@ -150,6 +153,8 @@ export function runHook(input: unknown, opts: HookOpts = {}): HookResult {
       id = idFromPromptId(promptId, ++part);
     }
   }
+  // The log keeps only the first 8 characters of a session ID.
+  if (repeat && prior.some((e) => e.session === sessionId.slice(0, 8) && e.text === text)) return { status: "skip:repeated", id, file };
   appendEntry(file, formatEntry({ date: now, id, sessionId, branch, src: "hook", text }));
   return { status: "written", id, file };
 }

@@ -29,6 +29,7 @@ import {
   promptFromTranscriptLine,
   readConfig,
   readContextMeta,
+  repeatKey,
   shortHostname,
   applyAliases,
 } from "./lib.ts";
@@ -207,6 +208,17 @@ export function assignIds(recs: Rec[]): Rec[] {
   return unique.filter((r) => (seen.has(r.p.id) ? false : (seen.add(r.p.id), true)));
 }
 
+/** Keep the first of a long prompt repeated in one session on one local day, as the hook does. */
+export function dropRepeats(recs: Rec[]): Rec[] {
+  const seen = new Set<string>();
+  return [...recs].sort(byTime).filter((r) => {
+    const key = repeatKey(r.p.sessionId, r.p.text);
+    if (!key) return true;
+    const dayKey = `${localDate(new Date(r.ms))}\0${key}`;
+    return seen.has(dayKey) ? false : (seen.add(dayKey), true);
+  });
+}
+
 // ------------------------------------------------------------------ export
 
 function cwdPrefix(cwd: string, depth = 4): string {
@@ -228,7 +240,7 @@ export async function runExport(opts: ExportOptions = {}): Promise<ExportReport>
   const knownRoots = [...cfg.repos, ...(target ? [target] : [])];
 
   const files = listTranscripts(projectsDir);
-  const recs = assignIds(await collectPrompts(files));
+  const recs = dropRepeats(assignIds(await collectPrompts(files)));
 
   // Live cwds first (git walk); every repo found that way also serves as a dead-path fallback
   // root next to the configured ones, so a deleted worktree of a live repo is not "unmapped".
