@@ -9,11 +9,11 @@
  *   bun cli.ts export ...          → export.ts
  *   bun cli.ts register ...        → register.ts
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { DEFAULT_LOG_DIR, localDate, readConfig, readContextMeta } from "./lib.ts";
-import { main as initMain } from "./init.ts";
+import { MAX_KB, MAX_LINES, main as initMain } from "./init.ts";
 import { gatherEntries, main as retroMain, repoRootOf } from "./retro.ts";
 
 // ============================================================== status
@@ -25,6 +25,16 @@ export interface RepoStatus {
   entries: number;
   lastEntry?: string;
   lastRetro?: string;
+  /** Size of CONTEXT.md, set only when it is over one of its limits. */
+  contextOver?: string;
+}
+
+/** Lines alone are not enough: a file can stay under 150 lines by making them very long. */
+function contextOver(root: string): string | undefined {
+  const text = readFileSync(join(root, "CONTEXT.md"), "utf8");
+  const lines = text.replace(/\n$/, "").split("\n").length;
+  const kb = Buffer.byteLength(text) / 1024;
+  return lines > MAX_LINES || kb > MAX_KB ? `${lines} lines, ${kb.toFixed(1)} KB` : undefined;
 }
 
 export function repoStatus(root: string): RepoStatus {
@@ -36,6 +46,8 @@ export function repoStatus(root: string): RepoStatus {
   const last = entries[entries.length - 1];
   if (last) s.lastEntry = `${last.day} ${last.time}`;
   if (meta?.lastRetro) s.lastRetro = meta.lastRetro;
+  const over = meta ? contextOver(root) : undefined;
+  if (over) s.contextOver = over;
   return s;
 }
 
@@ -49,6 +61,8 @@ export function renderStatus(rows: RepoStatus[], home?: string): string {
   for (const r of rows)
     o.push(`| ${tilde(r.root)}${r.root === home ? " (home)" : ""} | ${r.state} | ${r.entries} | ${r.lastEntry ?? "—"} | ${r.lastRetro ?? "—"} |`);
   if (!rows.length) o.push("| (no repos in config; run init) | | | | |");
+  for (const r of rows)
+    if (r.contextOver) o.push("", `${tilde(r.root)}: CONTEXT.md is over the limit (${MAX_LINES} lines, ${MAX_KB} KB): ${r.contextOver}`);
   return o.join("\n");
 }
 

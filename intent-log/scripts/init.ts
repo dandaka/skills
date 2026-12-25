@@ -17,9 +17,10 @@ import { parseArgs } from "node:util";
 import { DEFAULT_LOG_DIR, configPath, findGitRoot, localDate, readConfig, readContextMeta } from "./lib.ts";
 
 export const CLAUDE_MD_LINE =
-  "Read CONTEXT.md first. At the end of any task that changes project state, decisions or open threads, update CONTEXT.md (re-read it right before writing, edit only the sections that changed, keep ≤150 lines).";
+  "Read CONTEXT.md first. At the end of any task that changes project state, decisions or open threads, update CONTEXT.md (re-read it right before writing, edit only the sections that changed, keep ≤150 lines and ≤15 KB).";
 
 export const MAX_LINES = 150;
+export const MAX_KB = 15;
 const TEMPLATE = join(import.meta.dir, "templates", "CONTEXT.md");
 
 type Env = Record<string, string | undefined>;

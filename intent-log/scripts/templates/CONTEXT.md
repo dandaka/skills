@@ -5,7 +5,7 @@ last_retro:
 updated: {{UPDATED}}
 ---
 
-<!-- L1 project context. HARD CAP: 150 lines. Read first; re-read right before writing; edit only the sections that changed. Rules live in CLAUDE.md, state and routing live here. -->
+<!-- L1 project context. HARD CAP: 150 lines and 15 KB. Read first; re-read right before writing; edit only the sections that changed. Rules live in CLAUDE.md, state and routing live here. -->
 
 # {{NAME}}
 

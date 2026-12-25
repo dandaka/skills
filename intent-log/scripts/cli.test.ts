@@ -56,6 +56,31 @@ describe("status", () => {
   });
 });
 
+describe("CONTEXT.md size", () => {
+  const withContext = (name: string, body: string): string => {
+    const root = join(tmp, name);
+    mkdirSync(root);
+    writeFileSync(join(root, "CONTEXT.md"), `---\nintent: on\n---\n${body}`);
+    return root;
+  };
+
+  test("no warning within both limits", () => {
+    const s = repoStatus(withContext("small", "x\n".repeat(100)));
+    expect(s.contextOver).toBeUndefined();
+    expect(renderStatus([s])).not.toContain("CONTEXT.md");
+  });
+
+  test("warns about few but very long lines, counted in bytes", () => {
+    const s = repoStatus(withContext("wide", `${"é".repeat(8000)}\n`));
+    expect(s.contextOver).toBe("4 lines, 15.6 KB");
+    expect(renderStatus([s])).toContain("CONTEXT.md is over the limit (150 lines, 15 KB): 4 lines, 15.6 KB");
+  });
+
+  test("warns about too many lines", () => {
+    expect(repoStatus(withContext("long", "x\n".repeat(150))).contextOver).toBe("153 lines, 0.3 KB");
+  });
+});
+
 describe("commit", () => {
   test("stages and commits only the log dir; other changes stay as they were", () => {
     writeFileSync(join(repo, "app.ts"), "export const a = 2;\n"); // unstaged change

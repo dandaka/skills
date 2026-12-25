@@ -1,11 +1,11 @@
 ---
 name: intent-log
-description: Project memory in two layers. L1 is CONTEXT.md at the repo root (goal, state, map, decisions, open threads, gotchas; read first, kept ≤150 lines). L2 is an append-only markdown log of every prompt the user typed, written by a UserPromptSubmit hook and used only for retrospectives. Use when the user wants to opt a repo in ("init intent", "set up CONTEXT.md"), backfill history, run a retro ("retro", "what did I keep asking for", "where was the friction"), a cross-project harness retro ("retro --all"), see status, or commit the log.
+description: Project memory in two layers. L1 is CONTEXT.md at the repo root (goal, state, map, decisions, open threads, gotchas; read first, kept ≤150 lines and ≤15 KB). L2 is an append-only markdown log of every prompt the user typed, written by a UserPromptSubmit hook and used only for retrospectives. Use when the user wants to opt a repo in ("init intent", "set up CONTEXT.md"), backfill history, run a retro ("retro", "what did I keep asking for", "where was the friction"), a cross-project harness retro ("retro --all"), see status, or commit the log.
 ---
 
 # intent (L1 CONTEXT.md + L2 prompt log + retros)
 
-- **L1, `CONTEXT.md`**: router and goal for the project. A new agent reads it first and should be productive within a minute. You rewrite it at task boundaries and after retros, not append to it. Hard cap: 150 lines.
+- **L1, `CONTEXT.md`**: router and goal for the project. A new agent reads it first and should be productive within a minute. You rewrite it at task boundaries and after retros, not append to it. Hard cap: 150 lines and 15 KB.
 - **L2, `<log_dir>/YYYY/YYYY-MM-DD.<host>.md`** (default `log_dir: log/intent`): every prompt the user typed, written by the hook. **Never read L2 during normal work.** It exists only for retros.
 - **Retro**: periodic analysis of L2. It fixes L1 and proposes harness changes (skills, hooks, CLAUDE.md rules, tools, testing approaches).
 
@@ -43,7 +43,7 @@ All commands live in `~/.claude/skills/intent-log/scripts/`. `cli.ts` dispatches
 
 ### status
 
-For each repo in the config, `status` shows: intent on/off, entry count across all host files, the last entry time and `last_retro`.
+For each repo in the config, `status` shows: intent on/off, entry count across all host files, the last entry time and `last_retro`, and it warns when `CONTEXT.md` is over its size limit.
 
 ### commit
 
@@ -81,7 +81,7 @@ CLAUDE.md holds rules and CONTEXT.md holds state and routing. Never duplicate on
 
 - Re-read `CONTEXT.md` right before you write to it. Several sessions may be open at once, and a whole-file rewrite from a stale read loses their updates.
 - Edit only the sections that changed, and date any new decision.
-- Keep the file at 150 lines or fewer. Prune closed threads and stale state instead of appending.
+- Keep the file at 150 lines and 15 KB or fewer (`status` warns when it is over). Long lines are not a way around the line cap: one entry is a sentence or two and a pointer. Prune closed threads and stale state instead of appending.
 - Bump `updated` in the frontmatter. Leave `last_retro` alone: only `--mark-done` sets it.
 
 ## Operational notes
