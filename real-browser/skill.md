@@ -174,6 +174,19 @@ Take `--host` and the allowed ports from the "Push logins" section of the
 local config. Flags: `--browser chrome|beta` and `--profile <dir>` pick the
 source profile on this machine. Each site name covers its subdomains.
 
+Some sites (Supabase apps, many single-page apps) keep the login in
+localStorage instead of cookies. The dry run lists every localStorage key it
+finds for the site, names and sizes only. Add `--storage <key-regex>` to push
+the ones that hold the login:
+
+```bash
+bun ~/.claude/skills/real-browser/push-login.ts example.com --host <ssh-host> --storage '^sb-.*-auth-token$' --dry-run
+```
+
+Select only the login keys, not `.*`: selected entries overwrite the ones on
+the target. The script writes them from a temporary blank tab on that origin
+and closes it. Reload any tab already open there.
+
 Rules:
 
 - Push only the sites the user named, and only into a port the local config
@@ -182,14 +195,21 @@ Rules:
 - Dry-run first and show the user which hosts will be pushed.
 - The first run makes macOS ask to let `security` read the Keychain item.
   The user clicks Allow; never try to get around that dialog.
+- Ask which browser the user logged in with, Chrome or Chrome Beta, and pass
+  `--browser beta` for Beta. The script finds the right Keychain item.
+- "could not read … from Keychain" means the user denied the prompt: stop and
+  ask. "no … in the Keychain" means the item is missing.
 - Chrome writes a new login to disk about 30 s after it happens. If the dry
   run finds nothing, wait and retry before asking the user to log in again.
 - Verify on the target by opening a logged-in-only page in a pinned session.
 
 It does not carry Google accounts (sessions bound to the device), sites that
-keep their token in localStorage or IndexedDB, or partitioned cookies. For
-those, fall back to logging in by hand on the target. Both machines then
-share one session; a site that rotates tokens may log one of them out.
+keep their token in IndexedDB or sessionStorage, or partitioned cookies. For
+those, fall back to logging in by hand on the target.
+
+After a push both machines share one session. A site that rotates tokens
+(Supabase does by default) may log one or both of them out later; if that
+keeps happening, log in by hand on the target so it has its own session.
 
 ## Launching a profile that is down
 
