@@ -1,13 +1,15 @@
 #!/usr/bin/env bun
-// Push login cookies for chosen sites from this Mac's Chrome into a Chrome on the Mac Mini.
-// Usage: bun push-login.ts github.com linear.app --host <ssh-host> [--port 9223] [--browser chrome|beta] [--profile Default] [--dry-run]
+// Push a login (cookies, and localStorage entries on request) for chosen sites from this Mac's Chrome
+// into a Chrome on another machine.
+// Usage: bun push-login.ts github.com linear.app --host <ssh-host> [--port 9223] [--browser chrome|beta] [--profile Default] [--storage <key-regex>] [--dry-run]
 // See "Copy a login from another machine" in skill.md.
 
 import { Database } from "bun:sqlite";
 import { pbkdf2Sync, createDecipheriv } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
+import { ClassicLevel } from "classic-level@3.0.0"; // Bun auto-installs the pinned version
 
 const LOCAL_TUNNEL_PORT = 19300 + Math.floor(Math.random() * 600);
 
@@ -17,16 +19,21 @@ const BROWSERS = {
   beta: { dir: "Google/Chrome Beta", keychains: ["Chrome Beta Safe Storage", "Chrome Safe Storage"] },
 } as const;
 
-type Args = { domains: string[]; host: string; port: number; browser: keyof typeof BROWSERS; profile: string; dryRun: boolean };
+type Args = { domains: string[]; host: string; port: number; browser: keyof typeof BROWSERS; profile: string; storage: RegExp | null; dryRun: boolean };
 
 function parseArgs(argv: string[]): Args {
-  const a: Args = { domains: [], host: "", port: 9223, browser: "chrome", profile: "Default", dryRun: false };
+  const a: Args = { domains: [], host: "", port: 9223, browser: "chrome", profile: "Default", storage: null, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === "--host") a.host = argv[++i];
     else if (v === "--port") a.port = Number(argv[++i]);
     else if (v === "--browser") a.browser = argv[++i] as Args["browser"];
     else if (v === "--profile") a.profile = argv[++i];
+    else if (v === "--storage") {
+      const pattern = argv[++i];
+      if (!pattern || pattern.startsWith("--")) throw new Error("--storage needs a regex for the key names, e.g. auth-token");
+      a.storage = new RegExp(pattern);
+    }
     else if (v === "--dry-run") a.dryRun = true;
     else if (v.startsWith("--")) throw new Error(`unknown flag ${v}`);
     else a.domains.push(v.replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^\./, "").toLowerCase());
@@ -35,6 +42,11 @@ function parseArgs(argv: string[]): Args {
   if (!a.host) throw new Error("--host <ssh-host> is required (the machine whose Chrome gets the login)");
   if (!BROWSERS[a.browser]) throw new Error("--browser must be chrome or beta");
   return a;
+}
+
+function matchesSite(host: string, domains: string[]): boolean {
+  const h = host.replace(/^\./, "").toLowerCase();
+  return domains.some((d) => h === d || h.endsWith("." + d));
 }
 
 /** The first of these items that exists. Without -w nothing is read, so macOS asks once at most. */
@@ -68,10 +80,7 @@ function readCookies(a: Args) {
     const rows = db.query("select * from cookies").all() as Row[];
     db.close();
 
-    const matches = rows.filter((r) => {
-      const h = r.host_key.replace(/^\./, "").toLowerCase();
-      return a.domains.some((d) => h === d || h.endsWith("." + d));
-    });
+    const matches = rows.filter((r) => matchesSite(r.host_key, a.domains));
     if (!matches.length) return { cookies: [], skipped: 0 };
 
     const key = pbkdf2Sync(keychainPassword(b.keychains), "saltysalt", 1003, 16, "sha1");
@@ -109,19 +118,122 @@ function readCookies(a: Args) {
   }
 }
 
-async function cdpCall(wsUrl: string, method: string, params: object) {
-  const ws = new WebSocket(wsUrl);
-  return await new Promise<any>((resolve, reject) => {
-    const timer = setTimeout(() => { ws.close(); reject(new Error(`${method} timed out`)); }, 15000);
-    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method, params }));
-    ws.onerror = () => { clearTimeout(timer); reject(new Error("CDP websocket error")); };
+type StorageItem = { origin: string; key: string; value: string };
+
+// Chrome prefixes localStorage strings with an encoding byte: 0 = UTF-16LE, 1 = Latin-1.
+function decodeStorageString(b: Buffer): string {
+  if (b[0] === 0) return b.subarray(1).toString("utf16le");
+  if (b[0] === 1) return b.subarray(1).toString("latin1");
+  throw new Error("unknown localStorage string encoding");
+}
+
+async function readStorage(a: Args): Promise<StorageItem[]> {
+  const src = join(homedir(), "Library/Application Support", BROWSERS[a.browser].dir, a.profile, "Local Storage", "leveldb");
+  if (!existsSync(src)) return [];
+  const tmp = mkdtempSync(join(tmpdir(), "push-login-"));
+  try {
+    // Chrome holds the lock on the live DB, so read a copy.
+    const copy = join(tmp, "leveldb");
+    cpSync(src, copy, { recursive: true, filter: (p) => !p.endsWith("/LOCK") });
+    const db = new ClassicLevel<Buffer, Buffer>(copy, { keyEncoding: "buffer", valueEncoding: "buffer", createIfMissing: false });
+    const items: StorageItem[] = [];
+    try {
+      // Entries are "_<origin>\0<encoded key>".
+      for await (const [k, v] of db.iterator({ gte: Buffer.from("_"), lt: Buffer.from("`") })) {
+        const sep = k.indexOf(0);
+        if (sep < 0) continue;
+        const origin = k.subarray(1, sep).toString("latin1");
+        if (origin.includes("^") || !/^https?:\/\//.test(origin)) continue; // third-party (partitioned) storage, extensions
+        if (!matchesSite(new URL(origin).hostname, a.domains)) continue;
+        items.push({ origin, key: decodeStorageString(k.subarray(sep + 1)), value: decodeStorageString(v) });
+      }
+    } finally {
+      await db.close();
+    }
+    return items;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+class Cdp {
+  private nextId = 1;
+  private pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
+  private listeners = new Set<(m: any) => void>();
+  private constructor(private ws: WebSocket) {
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
-      if (m.id !== 1) return;
-      clearTimeout(timer); ws.close();
-      m.error ? reject(new Error(`${method}: ${m.error.message}`)) : resolve(m.result);
+      const p = this.pending.get(m.id);
+      if (p) {
+        this.pending.delete(m.id);
+        m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result);
+      } else for (const l of this.listeners) l(m);
     };
-  });
+    ws.onclose = () => { for (const p of this.pending.values()) p.reject(new Error("CDP connection closed")); this.pending.clear(); };
+  }
+  static connect(url: string): Promise<Cdp> {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(url);
+      ws.onopen = () => resolve(new Cdp(ws));
+      ws.onerror = () => reject(new Error("CDP websocket error"));
+    });
+  }
+  send(method: string, params: object = {}, sessionId?: string): Promise<any> {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`${method} timed out`)); }, 15000);
+      this.pending.set(id, {
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(new Error(`${method}: ${e.message}`)); },
+      });
+      this.ws.send(JSON.stringify({ id, method, params, sessionId }));
+    });
+  }
+  on(listener: (m: any) => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+  close() { this.ws.close(); }
+}
+
+// Writes entries from a temporary background tab on the origin. The page itself is replaced by an
+// empty one, so the site's own scripts never run and cannot react to a half-written login.
+async function writeStorage(cdp: Cdp, origin: string, items: StorageItem[]) {
+  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank", background: true });
+  let off = () => {};
+  try {
+    const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+    const loaded = new Promise<void>((resolve) => {
+      const remove = cdp.on((m) => {
+        if (m.sessionId !== sessionId) return;
+        if (m.method === "Fetch.requestPaused") {
+          cdp.send("Fetch.fulfillRequest", {
+            requestId: m.params.requestId, responseCode: 200,
+            responseHeaders: [{ name: "Content-Type", value: "text/html" }],
+            body: Buffer.from("<!doctype html><title>push-login</title>").toString("base64"),
+          }, sessionId).catch(() => {});
+        } else if (m.method === "Page.loadEventFired") resolve();
+      });
+      off = () => { remove(); };
+    });
+    await cdp.send("Network.enable", {}, sessionId);
+    await cdp.send("Network.setBypassServiceWorker", { bypass: true }, sessionId);
+    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] }, sessionId);
+    await cdp.send("Page.enable", {}, sessionId);
+    const nav = await cdp.send("Page.navigate", { url: `${origin}/` }, sessionId);
+    if (nav.errorText) throw new Error(`could not open ${origin}: ${nav.errorText}`);
+    await Promise.race([loaded, Bun.sleep(15000).then(() => { throw new Error(`${origin} did not load`); })]);
+    const entries = items.map((i) => [i.key, i.value]);
+    const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `((origin, entries) => {
+        if (location.origin !== origin) return "landed on " + location.origin;
+        for (const [k, v] of entries) localStorage.setItem(k, v);
+        return entries.every(([k, v]) => localStorage.getItem(k) === v) ? "ok" : "read-back mismatch";
+      })(${JSON.stringify(origin)}, ${JSON.stringify(entries)})`,
+    }, sessionId);
+    if (exceptionDetails || result.value !== "ok") throw new Error(`localStorage write failed on ${origin}: ${result.value ?? exceptionDetails.text}`);
+  } finally {
+    off();
+    await cdp.send("Target.closeTarget", { targetId }).catch(() => {});
+  }
 }
 
 async function withTunnel<T>(host: string, remotePort: number, fn: (base: string) => Promise<T>): Promise<T> {
@@ -147,14 +259,28 @@ async function main() {
   console.log(`${cookies.length} cookies from ${a.browser}/${a.profile} for ${a.domains.join(", ")}` +
     (skipped ? ` (${skipped} skipped: partitioned or unknown format)` : ""));
   for (const h of hosts) console.log(`  ${h}`);
-  if (!cookies.length) { console.log("nothing to push: are you logged in on this Mac? Chrome writes cookies to disk ~30s after login."); return; }
+  const stored = await readStorage(a);
+  const storage = stored.filter((i) => a.storage?.test(i.key));
+  if (stored.length) {
+    console.log(`${stored.length} localStorage entries, ${storage.length} selected` + (a.storage ? "" : " (add --storage <key-regex> to push some)"));
+    for (const i of stored) console.log(`  ${storage.includes(i) ? "[x]" : "[ ]"} ${i.origin}  ${i.key}  (${i.value.length} chars)`);
+  }
+  if (!cookies.length && !storage.length) { console.log("nothing to push: are you logged in on this Mac? Chrome writes cookies to disk ~30s after login."); return; }
   if (a.dryRun) return;
 
   await withTunnel(a.host, a.port, async (base) => {
     const info = await (await fetch(`${base}/json/version`)).json() as { Browser: string; webSocketDebuggerUrl: string };
     const ws = info.webSocketDebuggerUrl.replace(/^ws:\/\/[^/]+/, `ws://127.0.0.1:${LOCAL_TUNNEL_PORT}`);
-    await cdpCall(ws, "Storage.setCookies", { cookies });
-    console.log(`pushed to ${a.host}:${a.port} (${info.Browser}). Reload the tab there.`);
+    const cdp = await Cdp.connect(ws);
+    try {
+      if (cookies.length) await cdp.send("Storage.setCookies", { cookies });
+      for (const origin of new Set(storage.map((i) => i.origin))) {
+        await writeStorage(cdp, origin, storage.filter((i) => i.origin === origin));
+      }
+    } finally {
+      cdp.close();
+    }
+    console.log(`pushed ${cookies.length} cookies and ${storage.length} localStorage entries to ${a.host}:${a.port} (${info.Browser}). Reload the tab there.`);
   });
 }
 
