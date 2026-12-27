@@ -36,6 +36,12 @@ Full Telethon API wrapper with daemon mode and Claude Code integration. Supports
 
 ## Prerequisites
 
+### Login from the environment (no setup)
+
+If `TELEGRAM_SESSION` (a Telethon `StringSession`), `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`
+are set, `tg.py` uses them and ignores the local session file. Inject them with a secrets
+manager (see the `telegram` skill). The daemon (`tgd.py`) still needs the local setup below.
+
 ### Interactive Setup (Terminal)
 
 Run setup wizard on first use:
@@ -77,7 +83,7 @@ python3 scripts/tg.py status
 python3 scripts/tg.py list
 
 # Get recent messages from a chat
-python3 scripts/tg.py recent "John Doe" --limit 20
+python3 scripts/tg.py recent --chat "John Doe" --limit 20
 
 # Search messages
 python3 scripts/tg.py search "meeting notes"
@@ -104,7 +110,7 @@ python3 scripts/tgd.py logs
 python3 scripts/tg.py list [--limit 30] [--search "term"]
 
 # Fetch recent messages
-python3 scripts/tg.py recent [CHAT] [--limit 50] [--days 7] [--format markdown|json] [--output file.md]
+python3 scripts/tg.py recent [--chat "Chat Name" | --chat-id ID] [--limit 50] [--days 7] [--json] [--output file.md]
 
 # Search messages by content
 python3 scripts/tg.py search QUERY [--chat "Chat Name"] [--limit 50] [--format markdown|json]

@@ -15,11 +15,28 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 import argparse
 
 from telegram_telethon.core.config import Config, DaemonConfig, TriggerConfig, ClaudeConfig, DEFAULT_CONFIG_DIR
-from telegram_telethon.core.auth import AuthWizard, AuthStatus, verify_connection, AuthError
+from telegram_telethon.core.auth import (
+    AuthWizard, AuthStatus, verify_connection, AuthError, client_from_env, connect_env_client,
+)
 
 
 async def get_client():
-    """Get authenticated Telegram client."""
+    """Get authenticated Telegram client.
+
+    Uses TELEGRAM_SESSION from the environment when set, else the local session file.
+    """
+    try:
+        client = client_from_env()
+        if client:
+            await connect_env_client(client)
+            # A string session starts with no known chats; load the recent ones so their
+            # numeric IDs resolve. Loading all of them hits Telegram's rate limit (~30 s waits).
+            await client.get_dialogs(limit=100)
+            return client
+    except AuthError as e:
+        print(json.dumps({"error": str(e)}))
+        sys.exit(1)
+
     from telethon import TelegramClient
 
     config = Config.load(DEFAULT_CONFIG_DIR / "config.yaml")
@@ -391,8 +408,28 @@ def setup_daemon_config(console=None):
     console.print(f"\n[green]✓[/green] Daemon config saved to: {config_path}")
 
 
+async def show_env_status():
+    """Print who the TELEGRAM_SESSION login belongs to."""
+    try:
+        client = client_from_env()
+        await connect_env_client(client)
+    except AuthError as e:
+        print(f"Connection error: {e}")
+        return
+    try:
+        me = await client.get_me()
+        print(f"Connected as: {me.first_name} (@{me.username})")
+    finally:
+        await client.disconnect()
+
+
 def show_status():
     """Show current status."""
+    if os.environ.get("TELEGRAM_SESSION"):
+        print("Session: TELEGRAM_SESSION (environment)")
+        asyncio.run(show_env_status())
+        return
+
     status = AuthStatus.check()
     print(f"Config directory: {status.config_dir}")
     print(f"State: {status.state}")

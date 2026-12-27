@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,6 +15,7 @@ from typing import Optional, Any
 
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
+from telethon.sessions import StringSession
 from telethon.tl.functions.auth import ExportLoginTokenRequest, ImportLoginTokenRequest
 from telethon.tl.types import auth
 
@@ -280,6 +282,31 @@ class AuthWizard:
                 raise
 
         raise AuthError(f"Timeout waiting for QR scan after {timeout}s")
+
+
+def client_from_env() -> Optional[TelegramClient]:
+    """Client for the session in TELEGRAM_SESSION, or None when it is not set.
+
+    Lets a secrets manager inject the login, so no session file is needed on disk.
+    """
+    session = os.environ.get("TELEGRAM_SESSION")
+    if not session:
+        return None
+
+    api_id = os.environ.get("TELEGRAM_API_ID")
+    api_hash = os.environ.get("TELEGRAM_API_HASH")
+    if not api_id or not api_hash:
+        raise AuthError("TELEGRAM_SESSION is set but TELEGRAM_API_ID or TELEGRAM_API_HASH is missing")
+
+    return TelegramClient(StringSession(session), int(api_id), api_hash)
+
+
+async def connect_env_client(client: TelegramClient) -> None:
+    """Connect an env client. Never prompts for a login."""
+    await client.connect()
+    if not await client.is_user_authorized():
+        await client.disconnect()
+        raise AuthError("TELEGRAM_SESSION is not logged in (expired or revoked)")
 
 
 async def verify_connection(config_dir: Path = DEFAULT_CONFIG_DIR) -> dict:

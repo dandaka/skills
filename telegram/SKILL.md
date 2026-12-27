@@ -80,10 +80,22 @@ Rules:
 sees every chat, group and channel they see. Bots cannot read group history; Telethon can.
 
 Python with Telethon installed: the `telegram-telethon` skill's venv
-(`~/.claude/skills/telegram-telethon/.venv/bin/python`). That skill also has a full CLI
-(`scripts/tg.py`: send, draft, list, daemon) with its own config dir; use it for those jobs.
+(`~/.claude/skills/telegram-telethon/.venv/bin/python`). **Use that skill's CLI first** (`scripts/tg.py`: recent, search, unread, list, download, draft,
+send). Run through Infisical, it uses `TELEGRAM_SESSION`, so it needs no setup:
 
-For one-off reads, write a small script in the scratchpad and run it through Infisical:
+```bash
+infisical run --env prod --projectId <PROJECT_ID> --silent -- \
+  ~/.claude/skills/telegram-telethon/.venv/bin/python \
+  ~/.claude/skills/telegram-telethon/scripts/tg.py recent --chat "Name" --limit 30
+```
+
+- Output is newest first. Add `--json` for message IDs, `--days N` for a time window.
+- `--chat` matches part of a name, so check the chat name in the output. `--chat-id` works only
+  for the 100 most recent chats; use the name for older ones. A name outside those 100 takes
+  about a minute (Telegram's rate limit).
+
+Only when the CLI cannot do the job (reply links, custom filters), write a small script in the
+scratchpad and run it through Infisical:
 
 ```python
 import os, asyncio

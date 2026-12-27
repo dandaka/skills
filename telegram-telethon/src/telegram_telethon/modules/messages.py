@@ -121,14 +121,13 @@ async def resolve_entity(client: TelegramClient, chat_name: str) -> tuple:
         except Exception:
             pass
 
-    # Search in existing dialogs
+    # Search in existing dialogs: the recent ones first, since loading all of them is slow
     if entity is None:
-        dialogs = await client.get_dialogs()
-        for d in dialogs:
-            if chat_name.lower() in (d.name or "").lower():
-                entity = d.entity
-                resolved_name = d.name
-                break
+        for limit in (100, None):
+            dialogs = await client.get_dialogs(limit=limit)
+            for d in dialogs:
+                if chat_name.lower() in (d.name or "").lower():
+                    return d.entity, d.name
 
     return entity, resolved_name
 
@@ -181,11 +180,10 @@ async def fetch_recent(
         chat_type = get_chat_type(entity)
         name = getattr(entity, 'title', None) or getattr(entity, 'first_name', '') or "Unknown"
 
-        kwargs = {"limit": limit}
-        if days:
-            kwargs["offset_date"] = datetime.now() - timedelta(days=days)
-
-        async for msg in client.iter_messages(entity, **kwargs):
+        async for msg in client.iter_messages(entity, limit=limit):
+            # Newest first, so stop at the first message older than the window
+            if days and msg.date < datetime.now(msg.date.tzinfo) - timedelta(days=days):
+                break
             formatted = format_message(msg, name, chat_type, include_chat_id)
             if include_chat_id:
                 formatted["chat_id"] = chat_id

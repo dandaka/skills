@@ -179,6 +179,7 @@ class TestResolveEntity:
 
         assert result_entity == dialog.entity
         assert name == "My Test Chat"
+        client.get_dialogs.assert_awaited_once_with(limit=100)
 
     async def test_resolve_not_found(self):
         """Returns None when chat not found."""
@@ -393,3 +394,26 @@ class TestMarkRead:
 
         assert result["marked"]
         client.send_read_acknowledge.assert_called_once()
+
+
+class TestFetchRecentDays:
+    """Tests for the --days window."""
+
+    async def test_days_keeps_only_newer_messages(self):
+        """Returns messages inside the window and stops at the first older one."""
+        from datetime import timedelta, timezone
+
+        now = datetime.now(timezone.utc)
+        new, old = MagicMock(date=now), MagicMock(date=now - timedelta(days=3))
+
+        async def messages(entity, **kwargs):
+            for msg in (new, old):
+                yield msg
+
+        client = AsyncMock()
+        client.iter_messages = messages
+        with patch("telegram_telethon.modules.messages.format_message",
+                   side_effect=lambda msg, *args: {"msg": msg}):
+            result = await fetch_recent(client, chat_id=1, days=1)
+
+        assert [m["msg"] for m in result] == [new]

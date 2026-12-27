@@ -7,6 +7,8 @@ from telegram_telethon.core.auth import (
     AuthWizard,
     AuthError,
     AuthStatus,
+    client_from_env,
+    connect_env_client,
     verify_connection,
 )
 
@@ -185,3 +187,42 @@ class TestVerifyConnection:
         result = await verify_connection(temp_config_dir)
         assert not result["connected"]
         assert "error" in result
+
+
+class TestEnvSession:
+    """Tests for the TELEGRAM_SESSION login."""
+
+    @pytest.fixture(autouse=True)
+    def clean_env(self, monkeypatch):
+        for key in ("TELEGRAM_SESSION", "TELEGRAM_API_ID", "TELEGRAM_API_HASH"):
+            monkeypatch.delenv(key, raising=False)
+
+    def test_no_session_returns_none(self):
+        """Falls back to the local session file when the variable is not set."""
+        assert client_from_env() is None
+
+    def test_missing_credentials_raises(self, monkeypatch):
+        """A session without API credentials is an error, not a silent fallback."""
+        monkeypatch.setenv("TELEGRAM_SESSION", "x")
+        with pytest.raises(AuthError, match="TELEGRAM_API_ID"):
+            client_from_env()
+
+    def test_builds_client_from_env(self, monkeypatch):
+        """Passes the session and credentials from the environment to Telethon."""
+        monkeypatch.setenv("TELEGRAM_SESSION", "sess")
+        monkeypatch.setenv("TELEGRAM_API_ID", "123")
+        monkeypatch.setenv("TELEGRAM_API_HASH", "hash")
+        with patch("telegram_telethon.core.auth.StringSession") as session, \
+             patch("telegram_telethon.core.auth.TelegramClient") as client:
+            assert client_from_env() is client.return_value
+        session.assert_called_once_with("sess")
+        client.assert_called_once_with(session.return_value, 123, "hash")
+
+    async def test_unauthorized_raises_without_prompting(self):
+        """A dead session raises instead of asking for a phone number."""
+        client = AsyncMock()
+        client.is_user_authorized.return_value = False
+        with pytest.raises(AuthError, match="not logged in"):
+            await connect_env_client(client)
+        client.start.assert_not_called()
+        client.disconnect.assert_awaited_once()
